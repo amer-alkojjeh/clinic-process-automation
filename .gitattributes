@@ -1,2 +1,6 @@
 *.html linguist-detectable=false
+*.java linguist-language=Java
 *.java linguist-detectable=true
+
+clinic-client/src/main/resources/static/vendor/** linguist-vendored
+clinic-client/src/main/resources/static/fonts/** linguist-vendored
