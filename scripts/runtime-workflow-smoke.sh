@@ -149,11 +149,16 @@ staff_admin_status=$(curl --silent --output /dev/null --write-out '%{http_code}'
 echo "Ordinary clinic staff administration-route status: $staff_admin_status."
 test "$staff_admin_status" = "403"
 
+clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
+CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+echo "Administrator CSRF token refreshed before the account-disable action."
+
 disable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -b "$clinic_cookie_jar" -c "$clinic_cookie_jar" \
   --data-urlencode "_csrf=$CLINIC_ADMIN_CSRF_TOKEN" \
   --data-urlencode "enabled=false" \
   "$client_url/clinic/admin/staff/$CI_STAFF_ID/enabled")
+echo "Staff account disable endpoint returned HTTP $disable_staff_status."
 test "$disable_staff_status" = "302"
 
 disabled_login_page=$(curl --fail --silent --show-error -c "$disabled_staff_cookie_jar" "$client_url/clinic/login")
