@@ -26,8 +26,21 @@ post_json() {
 assert_treatment_status() {
   local expected="$1"
   local treatment
-  treatment=$(curl --fail --silent --show-error "$base_url/client/treatments/$TREATMENT_ID")
+  treatment=$(curl --fail --silent --show-error "$base_url/client/treatments/$TREATMENT_ID?userId=$USER_ID")
   printf '%s' "$treatment" | python3 -c 'import json,sys; expected=sys.argv[1]; actual=json.load(sys.stdin).get("status"); assert actual==expected, f"Expected status {expected}, got {actual}"' "$expected"
+}
+
+assert_patient_ownership() {
+  local wrong_read_status wrong_response_status
+  wrong_read_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base_url/client/treatments/$TREATMENT_ID?userId=0")
+  test "$wrong_read_status" = "404"
+
+  wrong_response_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    -H "Content-Type: application/json" \
+    --data '{"userId":0,"accepted":true}' \
+    "$base_url/client/treatments/$TREATMENT_ID/patient-response")
+  test "$wrong_response_status" = "404"
+  assert_treatment_status "AWAITING_PATIENT_RESPONSE"
 }
 
 assert_runtime_variable() {
@@ -80,6 +93,7 @@ create_request() {
   treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"09:00:00","notes":"CI workflow test"}' "$user_id" "$appointment_date")
   response=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment")
 
+  USER_ID="$user_id"
   TREATMENT_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
   CLINIC_PROCESS_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["processInstanceId"])')
   PATIENT_PROCESS_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["patientProcessInstanceId"])')
@@ -99,7 +113,8 @@ assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
 post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI clinic confirmation"}'
 assert_treatment_status "AWAITING_PATIENT_RESPONSE"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "confirmation" true
-post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":true}'
+assert_patient_ownership
+post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
 assert_treatment_status "CONFIRMED"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
@@ -113,7 +128,8 @@ assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
 clinic_decision=$(printf '{"proposedDate":"%s","proposedTime":"10:30:00","comments":"CI proposed alternative"}' "$proposed_date")
 post_json "/client/treatments/$TREATMENT_ID/clinic-decision" "$clinic_decision"
 assert_task "$PATIENT_PROCESS_ID" "Task_PatientAlterationResponse"
-post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":true}'
+assert_patient_ownership
+post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
 assert_treatment_status "CONFIRMED"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
@@ -127,7 +143,8 @@ assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
 clinic_decision=$(printf '{"proposedDate":"%s","proposedTime":"11:00:00","comments":"CI proposed alternative"}' "$proposed_date")
 post_json "/client/treatments/$TREATMENT_ID/clinic-decision" "$clinic_decision"
 assert_task "$PATIENT_PROCESS_ID" "Task_PatientAlterationResponse"
-post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":false}'
+assert_patient_ownership
+post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":false}"
 assert_treatment_status "CANCELED"
 assert_history_variable "$CLINIC_PROCESS_ID" "decline" true
 assert_process_finished "$CLINIC_PROCESS_ID"

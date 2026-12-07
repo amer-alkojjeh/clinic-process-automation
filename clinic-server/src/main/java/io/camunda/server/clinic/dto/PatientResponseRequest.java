@@ -1,4 +1,6 @@
 package io.camunda.server.clinic.dto;
 
-public record PatientResponseRequest(boolean accepted) {
+import jakarta.validation.constraints.NotNull;
+
+public record PatientResponseRequest(@NotNull Long userId, boolean accepted) {
 }

@@ -22,6 +22,7 @@ import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class ProcessService {
@@ -157,8 +158,8 @@ public class ProcessService {
         return treatment;
     }
 
-    public Treatment respondToClinicDecision(Long treatmentId, boolean accepted) {
-        Treatment treatment = getTreatment(treatmentId);
+    public Treatment respondToClinicDecision(Long treatmentId, Long userId, boolean accepted) {
+        Treatment treatment = getTreatmentForUser(treatmentId, userId);
         if (treatment.getStatus() != Treatment.AppointmentStatus.AWAITING_PATIENT_RESPONSE) {
             throw new WorkflowConflictException("Treatment is not awaiting a patient response");
         }
@@ -210,6 +211,17 @@ public class ProcessService {
     public Treatment getTreatment(Long treatmentId) {
         return treatmentRepository.findById(treatmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Treatment " + treatmentId + " not found"));
+    }
+
+    public Treatment getTreatmentForUser(Long treatmentId, Long userId) {
+        if (userId == null) {
+            throw new ResourceNotFoundException("Treatment not found");
+        }
+        Treatment treatment = getTreatment(treatmentId);
+        if (!Objects.equals(treatment.getUserId(), userId)) {
+            throw new ResourceNotFoundException("Treatment not found");
+        }
+        return treatment;
     }
 
     public Task getTaskByProcessInstanceId(String processInstanceId) {

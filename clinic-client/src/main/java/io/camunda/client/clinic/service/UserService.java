@@ -48,13 +48,18 @@ public class UserService {
                 .toEntity(new ParameterizedTypeReference<ApiResponse<Treatment>>() {});
     }
 
-    public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId) {
-        return webClient.get().uri("/client/treatments/{treatmentId}", treatmentId)
-                .retrieve().toEntity(Treatment.class);
+    public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}")
+                        .queryParam("userId", userId).build(treatmentId))
+                .retrieve()
+                .toEntity(Treatment.class);
     }
 
-    public Mono<ResponseEntity<Treatment>> respondToTreatment(Long treatmentId, boolean accepted) {
+    public Mono<ResponseEntity<Treatment>> respondToTreatment(Long treatmentId, Long userId, boolean accepted) {
         return webClient.post().uri("/client/treatments/{treatmentId}/patient-response", treatmentId)
-                .bodyValue(Map.of("accepted", accepted)).retrieve().toEntity(Treatment.class);
+                .bodyValue(Map.of("userId", userId, "accepted", accepted))
+                .retrieve()
+                .toEntity(Treatment.class);
     }
 }

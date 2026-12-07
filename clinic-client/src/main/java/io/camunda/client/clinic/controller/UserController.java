@@ -75,7 +75,7 @@ public class UserController {
             return Mono.just("redirect:/dashboard");
         }
 
-        return userService.getTreatment(current.getId())
+        return userService.getTreatment(current.getId(), user.getId())
                 .map(response -> {
                     Treatment updated = response.getBody();
                     if (updated == null) {
@@ -173,14 +173,19 @@ public class UserController {
     @PostMapping("/respondToTreatment")
     public Mono<String> respondToTreatment(@RequestParam("accepted") boolean accepted,
                                             HttpSession session, Model model) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            model.addAttribute("error", "Please log in to respond to the treatment request.");
+            return Mono.just("redirect:/login");
+        }
         Treatment treatment = (Treatment) session.getAttribute("treatment");
         if (treatment == null || treatment.getId() == null) {
             model.addAttribute("error", "No treatment request was found.");
             return Mono.just("redirect:/dashboard");
         }
 
-        return userService.respondToTreatment(treatment.getId(), accepted)
-                .flatMap(response -> userService.getTreatment(treatment.getId()))
+        return userService.respondToTreatment(treatment.getId(), user.getId(), accepted)
+                .flatMap(response -> userService.getTreatment(treatment.getId(), user.getId()))
                 .map(response -> {
                     if (response.getBody() != null) {
                         session.setAttribute("treatment", response.getBody());

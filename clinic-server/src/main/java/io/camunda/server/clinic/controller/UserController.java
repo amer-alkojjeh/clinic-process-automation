@@ -82,8 +82,8 @@ public class UserController {
     }
 
     @GetMapping("/treatments/{treatmentId}")
-    public ResponseEntity<Treatment> getTreatment(@PathVariable Long treatmentId) {
-        return ResponseEntity.ok(processService.getTreatment(treatmentId));
+    public ResponseEntity<Treatment> getTreatment(@PathVariable Long treatmentId, @RequestParam Long userId) {
+        return ResponseEntity.ok(processService.getTreatmentForUser(treatmentId, userId));
     }
 
     @Transactional
@@ -104,8 +104,9 @@ public class UserController {
     @Transactional
     @PostMapping("/treatments/{treatmentId}/patient-response")
     public ResponseEntity<Treatment> respondToClinicDecision(
-            @PathVariable Long treatmentId, @RequestBody PatientResponseRequest request) {
-        return ResponseEntity.ok(processService.respondToClinicDecision(treatmentId, request.accepted()));
+            @PathVariable Long treatmentId, @Valid @RequestBody PatientResponseRequest request) {
+        return ResponseEntity.ok(processService.respondToClinicDecision(
+                treatmentId, request.userId(), request.accepted()));
     }
 
     @GetMapping("/task")
