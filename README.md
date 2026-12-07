@@ -1,85 +1,178 @@
-# Healthcare Workflow Automation System
-End-to-end BPMN-driven system for streamlining healthcare operations. Automates appointment handling, treatment tracking, lab coordination, and billing using containerized services, event-driven architecture, and Kubernetes orchestration.
+# Clinic Process Automation
 
-[![Build](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/amertu/clinic-process-automation/main/resources/build-status.json&label=build&green&logo=github&color=briightgreen)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/amertu/clinic-process-automation/main/resources/build-status.json)
+A Spring Boot application that coordinates patient treatment requests, clinic decisions, and laboratory orders through Camunda BPMN workflows.
 
-![Java](https://img.shields.io/badge/Java-17-red?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen?logo=spring&logoColor=white)
-![Docker Compose](https://img.shields.io/badge/Docker-25.0.8-blue?logo=docker&logoColor=white)
-![AWS](https://img.shields.io/badge/AWS-EC2-%23FF9900?logo=amazonec2&logoColor=white)
-![Jenkins](https://img.shields.io/badge/Jenkins-2.507-blue?logo=jenkins&logoColor=white)
-![Camunda BPM](https://img.shields.io/badge/Camunda-7.23-orange?logo=camunda&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15.2-blue?logo=postgresql&logoColor=white)
-![Kafka](https://img.shields.io/badge/Kafka-3.5.0-black?logo=apachekafka&logoColor=white)
-![Kubernetes](https://img.shields.io/badge/Kubernetes-1.30-blue?logo=kubernetes&logoColor=white)
+The repository currently provides a Docker Compose development environment. The cloud deployment technologies mentioned in earlier project descriptions are not implemented as deployable infrastructure in this repository.
 
-## Features
-- **Modular BPMN Workflows:** Developed Camunda-based workflows to automate patient processes and optimize resource management.
-- **Event-Based Process Integration:** Kafka used for loosely coupled communication between clinic and lab workflows.
-- **CI/CD & Orchestration:** Jenkins pipelines with AWS (ECR, EC2, EKS) and Kubernetes for scalable deployments.
-- **BPMN Workflow Engine:** Camunda for transparent, model-driven execution and lifecycle management.
+## Current implementation
+
+| Area | Implementation |
+|---|---|
+| Patient application | Registration, login, treatment request, and treatment status |
+| Clinic staff application | Staff sign-in, treatment queue, request review, confirmation, and alternative appointment proposal |
+| Workflow engine | Camunda 7.23 with three executable BPMN processes |
+| Patient–clinic integration | Message-based correlation between patient and clinic process instances |
+| Persistence | PostgreSQL |
+| Laboratory integration | Kafka order event starts the laboratory BPMN process |
+| Local orchestration | Docker Compose |
+| Automated verification | GitHub Actions: Maven tests and Dockerized runtime scenarios |
 
 ## Architecture
 
-```markdown           
-                +---------------------------------------------------------------+
-                |                         GitHub Repository                     |
-                +---------------------------+-----------------------------------+
-                                            |
-                                            | webhook
-                                            ▼
-                +---------------------------------------------------------------+
-                |                      Nginx (Reverse Proxy / Ingress)          |
-                +---------------------------+-----------------------------------+
-                                            |
-                                            +----------------------------+
-                                            |                            |
-                                    +-------▼-------+            +-------▼-------+
-                                    | Jenkins CI    |            |  AWS ECR      |
-                                    | - Run Tests   |            |  (Docker      |
-                                    | - Build &     |            |   Registry)   |
-                                    |   Push Images |            +---------------+
-                                    +-------+-------+
-                                            |
-                                            | Deploy Docker Images
-                                            ▼
-                +---------------------------------------------------------------+
-                |                 AWS EKS Kubernetes Cluster                    |
-                |                                                               |
-                |  +---------------------+   +---------------------+            |
-                |  | Deployment:         |   | Deployment:         |            |
-                |  | Camunda BPM Server  |   | Client Service      |            |
-                |  | (Spring Boot)       |   | (Spring Boot + UI)  |            |
-                |  +---------------------+   +---------------------+            |
-                |                                                               |
-                |  +---------------------+   +---------------------+            |
-                |  | Deployment:         |   | Deployment:         |            |
-                |  | Kafka Broker(s)     |   | Zookeeper           |            |
-                |  | (Containers)        |   | (Containers)        |            |
-                |  +---------------------+   +---------------------+            |
-                |                                                               |
-                |  +---------------------+                                      |
-                |  | Deployment:         |                                      |
-                |  | PostgreSQL          |                                      |
-                |  | (StatefulSet + PV)  |                                      |
-                |  +---------------------+                                      |
-                |                                                               |
-                |  +---------------------------------------------------------+  |
-                |  | Services: Internal Service Communication & Kafka Topics |  |
-                |  +---------------------------------------------------------+  |
-                +---------------------------------------------------------------+
-                                             ▲
-                                             │
-                                    Local developer
-                                    triggers GitHub push
-                                             │
-                         +-------------------------------------------+
-                         | Local Development (docker-compose)        |
-                         +-------------------------------------------+
-                         | Camunda BPM Server (Spring Boot)          |
-                         | Client Service (Spring Boot + HTML/CSS/JS)|
-                         | Kafka + Zookeeper (Container)             |
-                         | PostgreSQL (Container)                    | 
-                         +-------------------------------------------+
+~~~text
+Patient browser                         Clinic staff browser
+      |                                         |
+      +------------------+----------------------+
+                         |
+                         v
+              clinic-client
+          Spring Boot / Thymeleaf
+                         |
+                  Internal REST
+                         |
+                         v
+              clinic-server
+          Spring Boot / Camunda 7
+                 /           \\
+                v             v
+           PostgreSQL       Kafka
+                               |
+                         order-topic
+                               |
+                               v
+                       LabOrderListener
+                               |
+                               v
+                         lab_process
+~~~
 
-```
+The application is split into two Spring Boot services:
+
+- clinic-client serves the patient and clinic staff web interfaces.
+- clinic-server exposes the internal REST API, persists application data, and hosts the Camunda process engine and Kafka integration.
+
+The backend port is intended for internal service communication. The Compose configuration publishes the patient/staff web application on host port 80.
+
+## BPMN workflows
+
+### Patient workflow — user_process
+
+1. Patient logs in and submits a treatment request.
+2. The patient treatment-request task is completed.
+3. The clinic process starts using the ClinicTreatmentRequest message.
+4. The patient process waits for the clinic decision.
+5. The patient receives either a confirmation or a proposed alternative.
+6. The patient accepts or declines.
+7. The decision is correlated back to the clinic process.
+8. On acceptance, the patient process continues toward the appointment timer and subsequent workflow activities.
+
+### Clinic workflow — dental_clinic_process
+
+1. A treatment request starts the clinic process.
+2. Clinic staff review the request.
+3. Staff either proceed with the requested appointment or propose an alternative.
+4. The clinic decision is correlated to the patient process through ClinicDecision.
+5. The clinic process waits for the patient's response through PatientDecision.
+6. The process continues after acceptance or ends after rejection.
+
+### Laboratory workflow — lab_process
+
+An order event on Kafka topic order-topic is consumed by LabOrderListener. The listener starts the laboratory process using the LabProcessStartMessage message.
+
+The current laboratory process demonstrates event-driven process initiation. Product fulfilment itself is still simulated.
+
+## Run locally
+
+Requirements:
+
+- Docker Desktop with Docker Compose
+- Git
+
+Clone the repository and prepare the environment:
+
+~~~bash
+git clone https://github.com/amer-alkojjeh/clinic-process-automation.git
+cd clinic-process-automation
+cp .env.example .env
+~~~
+
+Edit .env before starting the services. In particular, change the local database, Camunda, and clinic staff credentials.
+
+Start the application:
+
+~~~bash
+docker compose up --build --detach
+~~~
+
+Open the applications:
+
+| Application | URL |
+|---|---|
+| Patient interface | http://localhost/ |
+| Clinic staff sign-in | http://localhost/clinic/login |
+
+The clinic staff demo credentials are configured through:
+
+~~~dotenv
+CLINIC_STAFF_USERNAME=clinic
+CLINIC_STAFF_PASSWORD=change-me-local-only
+~~~
+
+These are development defaults, not production credentials. Replace them in .env.
+
+Useful commands:
+
+~~~bash
+# Follow application logs
+docker compose logs -f clinic-client clinic-server
+
+# Show container status
+docker compose ps
+
+# Stop the application and retain database volumes
+docker compose down
+
+# Stop the application and delete database volumes
+docker compose down --volumes
+~~~
+
+## Automated verification
+
+The workflow .github/workflows/verify-clinic.yml runs:
+
+1. mvn verify for clinic-server.
+2. mvn verify for clinic-client.
+3. Docker Compose configuration validation and stack startup.
+4. PostgreSQL, Kafka, application, and BPMN deployment checks.
+5. Patient registration and login, including password hashing and response-data checks.
+6. Patient ownership checks for treatment reads and responses.
+7. End-to-end clinic confirmation and patient acceptance.
+8. End-to-end alternative appointment proposal and patient acceptance.
+9. End-to-end alternative appointment proposal and patient rejection.
+10. Kafka-to-laboratory process initiation and completion.
+
+The runtime workflow uses synthetic patient data.
+
+## Important implementation boundaries
+
+The following parts still require implementation or a separate production design:
+
+- Clinic staff authentication currently uses environment-configured credentials and a web session. It is a local demonstration mechanism, not a complete identity, role, or access-management system.
+- The internal clinic REST endpoints rely on the Compose network boundary. Production deployment requires service authentication and authorization.
+- External email delivery is not implemented; SendEmail is currently a placeholder.
+- Feedback submission is not persisted; the current delegate only logs a message.
+- Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
+- Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
+- The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.
+- Before handling real patient data, add production-grade authentication, authorization, CSRF protection, secret management, audit logging, data-retention controls, and deployment-specific privacy/security review.
+
+## Technology
+
+- Java 17
+- Spring Boot 3.2.5
+- Camunda BPM 7.23
+- PostgreSQL 15
+- Apache Kafka 3.5
+- ZooKeeper 3.8
+- Docker Compose
+- Thymeleaf
