@@ -139,11 +139,11 @@ staff_auth_api_status=$(curl --silent --show-error --output /dev/null --write-ou
 echo "Direct staff authentication API returned HTTP $staff_auth_api_status."
 test "$staff_auth_api_status" = "200"
 
-clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
-printf '%s' "$clinic_admin_page" | grep -Fq "$CI_STAFF_USERNAME"
-CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+printf '%s' "$clinic_staff_json" | grep -Fq "$CI_STAFF_USERNAME"
+echo "Staff account is present in the backend account list."
 
 login_web_user "$client_url/clinic/login" "$staff_cookie_jar" "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD"
+echo "New staff account login verified."
 staff_admin_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -b "$staff_cookie_jar" "$client_url/clinic/admin/staff")
 test "$staff_admin_status" = "403"
