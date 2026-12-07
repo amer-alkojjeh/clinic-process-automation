@@ -5,12 +5,9 @@ import io.camunda.client.clinic.dto.ClinicTreatmentView;
 import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
 import io.camunda.client.clinic.service.UserService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.sql.Date;
 import java.sql.Time;
 import java.time.LocalDate;
@@ -33,16 +28,9 @@ public class UserController {
 
     private static final Logger LOG = LoggerFactory.getLogger(UserController.class);
     private final UserService userService;
-    private final String clinicStaffUsername;
-    private final String clinicStaffPassword;
 
-    public UserController(
-            UserService userService,
-            @Value("${clinic.staff.username}") String clinicStaffUsername,
-            @Value("${clinic.staff.password}") String clinicStaffPassword) {
+    public UserController(UserService userService) {
         this.userService = userService;
-        this.clinicStaffUsername = clinicStaffUsername;
-        this.clinicStaffPassword = clinicStaffPassword;
     }
 
     @GetMapping("/register")
@@ -228,27 +216,6 @@ public class UserController {
                 });
     }
 
-    @PostMapping("/loginUser")
-    public Mono<String> loginUser(@RequestParam String email, @RequestParam String password,
-                                  Model model, HttpSession session) {
-        User user = new User(email, password);
-        return userService.loginUser(user)
-                .flatMap(response -> {
-                    if (response.getStatusCode() != HttpStatus.OK || response.getBody() == null) {
-                        model.addAttribute("error", "Login failed: User not authenticated");
-                        return Mono.just("redirect:/login");
-                    }
-                    ApiResponse<User> apiResponse = response.getBody();
-                    session.setAttribute("user", apiResponse.getData());
-                    LOG.debug("Patient process instance ID: {}", apiResponse.getProcessInstanceId());
-                    return Mono.just("redirect:/dashboard");
-                })
-                .onErrorResume(ex -> {
-                    model.addAttribute("message", "Login service unavailable. Please try again later.");
-                    return Mono.just("redirect:/login");
-                });
-    }
-
     @PostMapping("/sendRequest")
     public Mono<String> requestSent(@RequestParam("type") String type, @RequestParam("date") String date,
                                     @RequestParam("time") String time, @RequestParam("note") String note,
@@ -314,32 +281,6 @@ public class UserController {
     @GetMapping("/clinic/login")
     public String clinicLoginPage() {
         return "clinic-login";
-    }
-
-    @PostMapping("/clinic/login")
-    public String clinicLogin(
-            @RequestParam String username,
-            @RequestParam String password,
-            HttpServletRequest request,
-            HttpSession session,
-            Model model) {
-
-        if (!constantTimeEquals(clinicStaffUsername, username)
-                || !constantTimeEquals(clinicStaffPassword, password)) {
-            session.removeAttribute("clinicStaffAuthenticated");
-            model.addAttribute("error", "Invalid clinic staff credentials.");
-            return "clinic-login";
-        }
-
-        request.changeSessionId();
-        session.setAttribute("clinicStaffAuthenticated", Boolean.TRUE);
-        return "redirect:/clinic/dashboard";
-    }
-
-    @PostMapping("/clinic/logout")
-    public String clinicLogout(HttpSession session) {
-        session.removeAttribute("clinicStaffAuthenticated");
-        return "redirect:/clinic/login";
     }
 
     @GetMapping("/clinic/dashboard")
@@ -428,16 +369,6 @@ public class UserController {
 
     private boolean isClinicStaff(HttpSession session) {
         return Boolean.TRUE.equals(session.getAttribute("clinicStaffAuthenticated"));
-    }
-
-    private boolean constantTimeEquals(String expected, String supplied) {
-        if (expected == null || supplied == null) {
-            return false;
-        }
-        return MessageDigest.isEqual(
-                expected.getBytes(StandardCharsets.UTF_8),
-                supplied.getBytes(StandardCharsets.UTF_8)
-        );
     }
 
     private void addTreatmentDetails(Model model, User user, Treatment treatment) {

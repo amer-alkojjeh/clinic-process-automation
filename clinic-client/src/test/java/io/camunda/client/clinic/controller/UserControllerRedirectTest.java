@@ -11,7 +11,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -62,13 +61,4 @@ class UserControllerRedirectTest {
                 controller.clinicDashboard(new MockHttpSession(), new ExtendedModelMap()).block());
     }
 
-    @Test
-    void unavailableLoginServiceRedirectsToDefinedLoginPage() {
-        UserService service = mock(UserService.class);
-        when(service.loginUser(any(User.class))).thenReturn(Mono.error(new IllegalStateException("Backend unavailable")));
-        UserController controller = new UserController(service, "clinic", "secret");
-        assertEquals("redirect:/login", controller.loginUser(
-            "test@example.invalid", "test", new ExtendedModelMap(), new MockHttpSession()
-        ).block());
-    }
 }
