@@ -512,6 +512,7 @@ post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI sp
 post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
 assert_treatment_status "CONFIRMED"
 LAB_TREATMENT_ID="$TREATMENT_ID"
+LAB_USER_ID="$USER_ID"
 LAB_CLINIC_PROCESS_ID="$CLINIC_PROCESS_ID"
 echo "Specialist treatment accepted; waiting for its BPMN timer and laboratory request."
 
@@ -649,9 +650,11 @@ lab_review_count=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMU
   "$base_url/engine-rest/task?processInstanceId=$LAB_CLINIC_PROCESS_ID&taskDefinitionKey=Task_0ted7la" | \
   python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
 test "$lab_review_count" = "0"
-lab_treatment_status=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -tAc "SELECT status FROM treatment WHERE id=$LAB_TREATMENT_ID;" | tr -d '[:space:]')
-test "$lab_treatment_status" = "CONFIRMED"
+# Treatment.status is persisted as a JPA enum ordinal in this schema; verify
+# the symbolic domain state through the API instead of comparing SQL to its name.
+lab_treatment_json=$(curl --fail --silent --show-error \
+  "$base_url/client/treatments/$LAB_TREATMENT_ID?userId=$LAB_USER_ID")
+printf '%s' "$lab_treatment_json" | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"]=="CONFIRMED"'
 echo "Special-treatment clinic workflow terminated without an impossible second review or cancellation."
 echo "Specialist BPMN order persisted once, dispatched via Kafka and completed in the laboratory process without claiming a physical shipment."
 
