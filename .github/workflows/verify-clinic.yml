@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           # Publish one malformed event after the successful lab scenario.
-          printf '{not-json\\n' |
+          printf '{not-json\n' |
             docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
 
           # Consume from the dedicated quarantine topic; fail if the message
