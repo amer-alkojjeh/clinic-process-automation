@@ -52,7 +52,7 @@ The application is split into two Spring Boot services:
 - clinic-client serves the patient and clinic staff web interfaces.
 - clinic-server exposes the internal REST API, persists application data, and hosts the Camunda process engine and Kafka integration.
 
-The backend port is intended for internal service communication. The local Compose configuration binds the patient/staff web application on `127.0.0.1:80`. Development-only PostgreSQL, Camunda backend, Kafka, and ZooKeeper port mappings are also bound exclusively to `127.0.0.1`, preventing accidental LAN exposure. This is a network safety measure, not a substitute for application authentication or authorization.
+The backend port is intended for internal service communication. The local Compose configuration binds the patient/staff web application on `127.0.0.1:80`. Development-only PostgreSQL, Camunda backend, Kafka, and ZooKeeper port mappings are also bound exclusively to `127.0.0.1`, preventing accidental LAN exposure. Requests to the clinic-server `/client/**` REST endpoints additionally require the `X-Clinic-Internal-Token` header, configured from `CLINIC_INTERNAL_TOKEN` and sent only by the clinic-client server component. This internal service credential does not replace end-user authentication or role authorization.
 
 ## BPMN workflows
 
@@ -99,7 +99,7 @@ cd clinic-process-automation
 cp .env.example .env
 ~~~
 
-Edit .env before starting the services. In particular, change the local database, Camunda, and clinic staff credentials.
+Edit .env before starting the services. In particular, change the local database, Camunda, clinic staff, and CLINIC_INTERNAL_TOKEN credentials.
 
 Start the application:
 
@@ -162,7 +162,7 @@ The runtime workflow uses synthetic patient data.
 The following parts still require implementation or a separate production design:
 
 - Clinic staff authentication currently uses environment-configured credentials and a web session. It is a local demonstration mechanism, not a complete identity, role, or access-management system.
-- The internal clinic REST endpoints rely on the Compose network boundary. Development port mappings are loopback-only. Production deployment requires service authentication and authorization.
+- Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires authenticated identities, fine-grained authorization, credential rotation and CSRF protection.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
 - External email delivery is not implemented. The clinic workflow marks feedback as requested internally; patients submit feedback through the portal when the feedback user task becomes active.
 - Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.

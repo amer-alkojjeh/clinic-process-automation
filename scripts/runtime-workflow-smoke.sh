@@ -5,8 +5,19 @@ set -a
 . ./.env
 set +a
 
+# Every normal client API request uses the internal token; use "command curl"
+# explicitly when verifying that an unauthenticated direct API request is rejected.
+curl() {
+  command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$@"
+}
+
 base_url="http://localhost:$SERVER_PORT"
 client_url="http://localhost"
+
+unauthorized_api_status=$(command curl --silent --output /dev/null --write-out '%{http_code}' \
+  "$base_url/client/clinic/treatments")
+test "$unauthorized_api_status" = "401"
+
 appointment_date="$(date -u -d '+2 days' +%F)"
 proposed_date="$(date -u -d '+3 days' +%F)"
 

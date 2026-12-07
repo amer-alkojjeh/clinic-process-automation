@@ -13,12 +13,16 @@ public class WebClientConfig {
     @Value("${server.base.url}")
     private String baseUrl;
 
+    @Value("${clinic.internal.token}")
+    private String internalToken;
+
     @Bean
     public WebClient webClient() {
         return WebClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader("X-Clinic-Internal-Token", internalToken)
                 .build();
     }
 }
