@@ -17,13 +17,13 @@ class UserControllerRedirectTest {
 
     @Test
     void unauthenticatedDashboardRedirectsToDefinedLoginPage() {
-        UserController controller = new UserController(mock(UserService.class));
+        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
         assertEquals("redirect:/login", controller.dashboard(new MockHttpSession(), new ExtendedModelMap()).block());
     }
 
     @Test
     void unauthenticatedTreatmentRequestRedirectsToDefinedLoginPage() {
-        UserController controller = new UserController(mock(UserService.class));
+        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
         assertEquals("redirect:/login", controller.requestSent(
             "Routine Check Up", "2027-01-01", "09:00", "",
             new ExtendedModelMap(), new RedirectAttributesModelMap(), new MockHttpSession()
@@ -31,10 +31,17 @@ class UserControllerRedirectTest {
     }
 
     @Test
+    void unauthenticatedClinicDashboardRedirectsToStaffLogin() {
+        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
+        assertEquals("redirect:/clinic/login",
+                controller.clinicDashboard(new MockHttpSession(), new ExtendedModelMap()).block());
+    }
+
+    @Test
     void unavailableLoginServiceRedirectsToDefinedLoginPage() {
         UserService service = mock(UserService.class);
         when(service.loginUser(any(User.class))).thenReturn(Mono.error(new IllegalStateException("Backend unavailable")));
-        UserController controller = new UserController(service);
+        UserController controller = new UserController(service, "clinic", "secret");
         assertEquals("redirect:/login", controller.loginUser(
             "test@example.invalid", "test", new ExtendedModelMap(), new MockHttpSession()
         ).block());
