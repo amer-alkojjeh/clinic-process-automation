@@ -105,6 +105,64 @@ jobs:
             fi
           done
 
+      - name: Exercise patient and clinic process APIs
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          base_url="http://localhost:$SERVER_PORT"
+          email="ci-smoke-$(date +%s)@example.invalid"
+          user_payload=$(printf '{"email":"%s","userName":"CI Smoke","password":"ci-only","phoneNumber":"0000000000"}' "$email")
+
+          registration=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/register")
+          user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          test -n "$user_id"
+          echo "Registered synthetic patient: $user_id"
+
+          login=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/login")
+          process_id=$(printf '%s' "$login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["processInstanceId"])')
+          test -n "$process_id"
+          echo "Started patient process: $process_id"
+
+          patient_tasks=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$process_id")
+          printf '%s' "$patient_tasks" | python3 -c 'import json,sys; tasks=json.load(sys.stdin); assert any(task.get("taskDefinitionKey")=="treatment_request" for task in tasks), "treatment_request user task was not created"'
+          echo "Patient process reached treatment_request."
+
+          treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"2027-01-01T00:00:00.000+00:00","time":"09:00:00","notes":"CI runtime smoke test","status":"ACTIVE"}' "$user_id")
+          curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment"
+          clinic_instances=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/process-instance?processDefinitionKey=dental_clinic_process")
+          printf '%s' "$clinic_instances" | python3 -c 'import json,sys; instances=json.load(sys.stdin); assert len(instances)>0, "dental_clinic_process instance was not created"'
+          echo "Clinic process instance was created."
+
+      - name: Exercise Kafka-to-laboratory process correlation
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          base_url="http://localhost:$SERVER_PORT"
+          order_id="ci-order-$(date +%s)"
+
+          docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
+          printf '{"orderId":"%s","productId":"123"}\n' "$order_id" | docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
+
+          correlated=false
+          for attempt in $(seq 1 60); do
+            history=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/process-instance?processDefinitionKey=lab_process" 2>/dev/null || true)
+            if [ -n "$history" ] && printf '%s' "$history" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))>0 else 1)'; then
+              echo "Laboratory process was started from the Kafka message."
+              correlated=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$correlated" != true ]; then
+            echo "Kafka message did not start a laboratory process."
+            docker compose logs --no-color clinic-server kafka
+            exit 1
+          fi
+
       - name: Show service status
         if: always()
         run: docker compose ps
