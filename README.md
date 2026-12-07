@@ -99,7 +99,7 @@ cd clinic-process-automation
 cp .env.example .env
 ~~~
 
-Edit .env before starting the services. In particular, change the local database, Camunda, clinic staff, and CLINIC_INTERNAL_TOKEN credentials. Keep `SESSION_COOKIE_SECURE=false` for local HTTP; set it to `true` when serving the application exclusively over HTTPS.
+Edit .env before starting the services. In particular, change the local database, Camunda, bootstrap clinic administrator, and CLINIC_INTERNAL_TOKEN credentials. The bootstrap username/password are used only to create the first administrator; subsequent staff accounts are managed in the clinic administration interface. Keep `SESSION_COOKIE_SECURE=false` for local HTTP; set it to `true` when serving the application exclusively over HTTPS.
 
 Start the application:
 
@@ -149,6 +149,7 @@ The workflow .github/workflows/verify-clinic.yml runs:
 4. PostgreSQL, Kafka, application, and BPMN deployment checks.
 5. Patient registration and Spring Security login, including password hashing, safe principal data, and treatment history restoration after re-login.
 6. Patient/clinic role isolation, CSRF rejection, session cookie attributes, and patient and clinic logout invalidation.
+7. Bootstrap administrator creation, staff account creation, admin-only account management, disabled-account login rejection, and staff account re-enablement.
 6. Patient ownership checks for treatment reads and responses.
 7. End-to-end clinic confirmation and patient acceptance.
 8. End-to-end alternative appointment proposal and patient acceptance.
@@ -162,7 +163,7 @@ The runtime workflow uses synthetic patient data.
 
 The following parts still require implementation or a separate production design:
 
-- The client uses Spring Security form authentication, `ROLE_PATIENT` and `ROLE_CLINIC_STAFF` route authorization, CSRF protection, session-ID rotation, and logout. Patient credentials are validated by the backend password service. Clinic staff still uses one environment-configured demonstration identity; individual staff accounts, SSO, MFA, and administrative roles remain unimplemented.
+- The client uses separate Spring Security authentication flows for patients and clinic staff. Patient credentials are validated by the patient password service; clinic staff credentials are checked against BCrypt hashes in PostgreSQL. The environment-configured bootstrap account is created once as `ROLE_CLINIC_ADMIN`; the administrator can create and enable/disable individual `ROLE_CLINIC_STAFF` accounts. The admin role also inherits clinic staff access. CSRF protection, session-ID rotation, logout, and separate patient/clinic route authorization are enabled. SSO, MFA, and immediate revocation of already active staff sessions after account disablement remain unimplemented.
 - Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires individual staff identity management, MFA, fine-grained authorization, credential rotation, audit logging, and privacy controls.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
 - Feedback notification currently makes feedback available in the patient portal; it does not send an external email.

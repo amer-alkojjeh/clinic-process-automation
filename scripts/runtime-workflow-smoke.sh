@@ -23,7 +23,9 @@ proposed_date="$(date -u -d '+3 days' +%F)"
 
 clinic_cookie_jar="$(mktemp)"
 patient_cookie_jar="$(mktemp)"
-trap 'rm -f "$clinic_cookie_jar" "$patient_cookie_jar"' EXIT
+staff_cookie_jar="$(mktemp)"
+disabled_staff_cookie_jar="$(mktemp)"
+trap 'rm -f "$clinic_cookie_jar" "$patient_cookie_jar" "$staff_cookie_jar" "$disabled_staff_cookie_jar"' EXIT
 csrf_token_from_html() {
   python3 -c 'import re,sys; html=sys.stdin.read(); match=re.search(r"<input[^>]*name=\"_csrf\"[^>]*value=\"([^\"]+)\"", html); assert match, "CSRF token input missing from rendered form"; print(match.group(1))'
 }
@@ -33,7 +35,13 @@ login_web_user() {
   local cookie_jar="$2"
   local username="$3"
   local password="$4"
-  local page_html csrf_token response_headers status location
+  local page_html csrf_token response_headers status location processing_url
+
+  if [[ "$login_page" == */clinic/login ]]; then
+    processing_url="$client_url/clinic/login"
+  else
+    processing_url="$client_url/loginUser"
+  fi
 
   page_html=$(curl --fail --silent --show-error -c "$cookie_jar" "$login_page")
   csrf_token=$(printf '%s' "$page_html" | csrf_token_from_html)
@@ -43,7 +51,7 @@ login_web_user() {
     --data-urlencode "username=$username" \
     --data-urlencode "password=$password" \
     --data-urlencode "_csrf=$csrf_token" \
-    "$client_url/loginUser")
+    "$processing_url")
   location=$(awk 'tolower($1)=="location:" {sub(/\r$/, "", $2); value=$2} END {print value}' "$response_headers")
   rm -f "$response_headers"
 
@@ -86,6 +94,72 @@ missing_csrf_clinic_action_status=$(curl --silent --output /dev/null --write-out
   -b "$clinic_cookie_jar" --data-urlencode "approved=true" \
   "$client_url/clinic/treatments/0/review")
 test "$missing_csrf_clinic_action_status" = "403"
+missing_csrf_clinic_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --data-urlencode "username=$CLINIC_STAFF_USERNAME" \
+  --data-urlencode "password=$CLINIC_STAFF_PASSWORD" \
+  "$client_url/clinic/login")
+test "$missing_csrf_clinic_login_status" = "403"
+
+clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
+printf '%s' "$clinic_admin_page" | grep -Fq "Create a staff account"
+CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+
+CI_STAFF_USERNAME="ci-staff-$(date +%s)-$RANDOM"
+CI_STAFF_PASSWORD="ci-staff-password-123"
+staff_create_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" -c "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_ADMIN_CSRF_TOKEN" \
+  --data-urlencode "username=$CI_STAFF_USERNAME" \
+  --data-urlencode "displayName=CI Clinic Assistant" \
+  --data-urlencode "password=$CI_STAFF_PASSWORD" \
+  "$client_url/clinic/admin/staff")
+test "$staff_create_status" = "302"
+
+clinic_staff_json=$(curl --fail --silent --show-error "$base_url/client/clinic/staff")
+printf '%s' "$clinic_staff_json" | python3 -c 'import json,sys; items=json.load(sys.stdin); assert not any("password" in item or "passwordHash" in item for item in items), "Staff list exposed credentials"; print(next(item["id"] for item in items if item["username"]==sys.argv[1]))' "$CI_STAFF_USERNAME" > /tmp/clinic-ci-staff-id
+CI_STAFF_ID=$(cat /tmp/clinic-ci-staff-id)
+test -n "$CI_STAFF_ID"
+
+clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
+printf '%s' "$clinic_admin_page" | grep -Fq "$CI_STAFF_USERNAME"
+CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+
+login_web_user "$client_url/clinic/login" "$staff_cookie_jar" "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD"
+staff_admin_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$staff_cookie_jar" "$client_url/clinic/admin/staff")
+test "$staff_admin_status" = "403"
+
+disable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" -c "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_ADMIN_CSRF_TOKEN" \
+  --data-urlencode "enabled=false" \
+  "$client_url/clinic/admin/staff/$CI_STAFF_ID/enabled")
+test "$disable_staff_status" = "302"
+
+disabled_login_page=$(curl --fail --silent --show-error -c "$disabled_staff_cookie_jar" "$client_url/clinic/login")
+DISABLED_STAFF_CSRF_TOKEN=$(printf '%s' "$disabled_login_page" | csrf_token_from_html)
+disabled_staff_login_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -b "$disabled_staff_cookie_jar" -c "$disabled_staff_cookie_jar" \
+  --data-urlencode "username=$CI_STAFF_USERNAME" \
+  --data-urlencode "password=$CI_STAFF_PASSWORD" \
+  --data-urlencode "_csrf=$DISABLED_STAFF_CSRF_TOKEN" \
+  "$client_url/clinic/login")
+test "$disabled_staff_login_status" = "302"
+disabled_staff_redirect=$(curl --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+  -b "$disabled_staff_cookie_jar" "$client_url/clinic/login")
+test "$disabled_staff_redirect" = "$client_url/clinic/login"
+
+clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
+CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+enable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" -c "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_ADMIN_CSRF_TOKEN" \
+  --data-urlencode "enabled=true" \
+  "$client_url/clinic/admin/staff/$CI_STAFF_ID/enabled")
+test "$enable_staff_status" = "302"
+login_web_user "$client_url/clinic/login" "$disabled_staff_cookie_jar" "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD"
+echo "Bootstrap admin, individual staff accounts, role restrictions and account enable/disable are verified."
+
 
 assert_task() {
   local process_id="$1"
