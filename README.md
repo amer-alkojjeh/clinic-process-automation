@@ -99,7 +99,7 @@ cd clinic-process-automation
 cp .env.example .env
 ~~~
 
-Edit .env before starting the services. In particular, change the local database, Camunda, clinic staff, and CLINIC_INTERNAL_TOKEN credentials.
+Edit .env before starting the services. In particular, change the local database, Camunda, clinic staff, and CLINIC_INTERNAL_TOKEN credentials. Keep `SESSION_COOKIE_SECURE=false` for local HTTP; set it to `true` when serving the application exclusively over HTTPS.
 
 Start the application:
 
@@ -147,7 +147,8 @@ The workflow .github/workflows/verify-clinic.yml runs:
 2. mvn verify for clinic-client.
 3. Docker Compose configuration validation and stack startup.
 4. PostgreSQL, Kafka, application, and BPMN deployment checks.
-5. Patient registration and login, including password hashing and response-data checks and treatment history restoration after re-login.
+5. Patient registration and Spring Security login, including password hashing, safe principal data, and treatment history restoration after re-login.
+6. Patient/clinic role isolation, CSRF rejection, session cookie attributes, and patient and clinic logout invalidation.
 6. Patient ownership checks for treatment reads and responses.
 7. End-to-end clinic confirmation and patient acceptance.
 8. End-to-end alternative appointment proposal and patient acceptance.
@@ -161,10 +162,10 @@ The runtime workflow uses synthetic patient data.
 
 The following parts still require implementation or a separate production design:
 
-- Clinic staff authentication currently uses environment-configured credentials and a web session. It is a local demonstration mechanism, not a complete identity, role, or access-management system.
-- Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires authenticated identities, fine-grained authorization, credential rotation and CSRF protection.
+- The client uses Spring Security form authentication, `ROLE_PATIENT` and `ROLE_CLINIC_STAFF` route authorization, CSRF protection, session-ID rotation, and logout. Patient credentials are validated by the backend password service. Clinic staff still uses one environment-configured demonstration identity; individual staff accounts, SSO, MFA, and administrative roles remain unimplemented.
+- Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires individual staff identity management, MFA, fine-grained authorization, credential rotation, audit logging, and privacy controls.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
-- External email delivery is not implemented. The clinic workflow marks feedback as requested internally; patients submit feedback through the portal when the feedback user task becomes active.
+- Feedback notification currently makes feedback available in the patient portal; it does not send an external email.
 - Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
 - Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.

@@ -24,13 +24,68 @@ proposed_date="$(date -u -d '+3 days' +%F)"
 clinic_cookie_jar="$(mktemp)"
 patient_cookie_jar="$(mktemp)"
 trap 'rm -f "$clinic_cookie_jar" "$patient_cookie_jar"' EXIT
-unauthenticated_dashboard_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$client_url/clinic/dashboard")
-test "$unauthenticated_dashboard_status" = "302"
-clinic_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -c "$clinic_cookie_jar" \
-  --data-urlencode "username=$CLINIC_STAFF_USERNAME" \
-  --data-urlencode "password=$CLINIC_STAFF_PASSWORD" \
-  "$client_url/clinic/login")
-test "$clinic_login_status" = "302"
+csrf_token_from_html() {
+  python3 -c 'import re,sys; html=sys.stdin.read(); match=re.search(r"<input[^>]*name=\"_csrf\"[^>]*value=\"([^\"]+)\"", html); assert match, "CSRF token input missing from rendered form"; print(match.group(1))'
+}
+
+login_web_user() {
+  local login_page="$1"
+  local cookie_jar="$2"
+  local username="$3"
+  local password="$4"
+  local page_html csrf_token response_headers status location
+
+  page_html=$(curl --fail --silent --show-error -c "$cookie_jar" "$login_page")
+  csrf_token=$(printf '%s' "$page_html" | csrf_token_from_html)
+  response_headers=$(mktemp)
+  status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+    -D "$response_headers" -b "$cookie_jar" -c "$cookie_jar" --referer "$login_page" \
+    --data-urlencode "username=$username" \
+    --data-urlencode "password=$password" \
+    --data-urlencode "_csrf=$csrf_token" \
+    "$client_url/loginUser")
+  location=$(awk 'tolower($1)=="location:" {sub(/\r$/, "", $2); value=$2} END {print value}' "$response_headers")
+  rm -f "$response_headers"
+
+  test "$status" = "302"
+  if [[ "$login_page" == */clinic/login ]]; then
+    [[ "$location" == */clinic/dashboard ]] || { echo "Clinic login did not establish a staff session: $location"; exit 1; }
+  else
+    [[ "$location" == */dashboard ]] || { echo "Patient login did not establish a patient session: $location"; exit 1; }
+  fi
+}
+
+unauthenticated_clinic_redirect=$(curl --silent --output /dev/null --write-out '%{redirect_url}' "$client_url/clinic/dashboard")
+test "$unauthenticated_clinic_redirect" = "$client_url/clinic/login"
+
+cookie_headers=$(curl --silent --show-error --dump-header - --output /dev/null "$client_url/login")
+printf '%s' "$cookie_headers" | grep -Eiq 'Set-Cookie: JSESSIONID=.*HttpOnly'
+printf '%s' "$cookie_headers" | grep -Eiq 'Set-Cookie: JSESSIONID=.*SameSite=Lax'
+
+missing_csrf_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --data-urlencode "username=invalid@example.invalid" \
+  --data-urlencode "password=invalid" \
+  "$client_url/loginUser")
+test "$missing_csrf_login_status" = "403"
+
+missing_csrf_registration_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --data-urlencode "email=csrf-check@example.invalid" \
+  --data-urlencode "password=invalid" \
+  "$client_url/registerUser")
+test "$missing_csrf_registration_status" = "403"
+
+login_web_user "$client_url/clinic/login" "$clinic_cookie_jar" "$CLINIC_STAFF_USERNAME" "$CLINIC_STAFF_PASSWORD"
+clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
+CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
+
+clinic_role_patient_page_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" "$client_url/dashboard")
+test "$clinic_role_patient_page_status" = "403"
+
+missing_csrf_clinic_action_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" --data-urlencode "approved=true" \
+  "$client_url/clinic/treatments/0/review")
+test "$missing_csrf_clinic_action_status" = "403"
 
 assert_task() {
   local process_id="$1"
@@ -145,14 +200,13 @@ create_request() {
 create_request "confirmed-accepted"
 
 # A newly authenticated browser session must be able to recover persisted treatment requests.
-patient_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
-  -c "$patient_cookie_jar" \
-  --data-urlencode "email=$PATIENT_EMAIL" \
-  --data-urlencode "password=ci-only" \
-  "$client_url/loginUser")
-test "$patient_login_status" = "302"
+login_web_user "$client_url/login" "$patient_cookie_jar" "$PATIENT_EMAIL" "ci-only"
 
 patient_dashboard=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/dashboard")
+PATIENT_CSRF_TOKEN=$(printf '%s' "$patient_dashboard" | csrf_token_from_html)
+patient_role_clinic_page_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$patient_cookie_jar" "$client_url/clinic/dashboard")
+test "$patient_role_clinic_page_status" = "403"
 printf '%s' "$patient_dashboard" | grep -Fq "My treatment requests"
 printf '%s' "$patient_dashboard" | grep -Fq "/treatments/$TREATMENT_ID"
 
@@ -161,7 +215,19 @@ restore_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
 test "$restore_status" = "302"
 patient_status_page=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/treatmentStatus")
 printf '%s' "$patient_status_page" | grep -Fq "awaiting clinic review"
-echo "Patient re-login recovered persisted treatment history and status."
+
+patient_logout_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$patient_cookie_jar" -c "$patient_cookie_jar" \
+  --data-urlencode "_csrf=$PATIENT_CSRF_TOKEN" "$client_url/logout")
+test "$patient_logout_status" = "302"
+patient_after_logout_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$patient_cookie_jar" "$client_url/dashboard")
+test "$patient_after_logout_status" = "302"
+
+login_web_user "$client_url/login" "$patient_cookie_jar" "$PATIENT_EMAIL" "ci-only"
+patient_dashboard=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/dashboard")
+printf '%s' "$patient_dashboard" | grep -Fq "/treatments/$TREATMENT_ID"
+echo "Patient history, role isolation, CSRF protection and logout are verified."
 
 clinic_dashboard=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 printf '%s' "$clinic_dashboard" | grep -Fq "CI confirmed-accepted"
@@ -169,6 +235,7 @@ clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$clie
 printf '%s' "$clinic_detail" | grep -Fq "Proceed with requested appointment"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 clinic_review_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_CSRF_TOKEN" \
   --data-urlencode "approved=true" "$client_url/clinic/treatments/$TREATMENT_ID/review")
 test "$clinic_review_status" = "302"
 assert_treatment_status "AWAITING_CLINIC_DECISION"
@@ -176,6 +243,7 @@ assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
 clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Confirm requested appointment"
 clinic_decision_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_CSRF_TOKEN" \
   --data-urlencode "comments=CI clinic confirmation" "$client_url/clinic/treatments/$TREATMENT_ID/decision")
 test "$clinic_decision_status" = "302"
 assert_treatment_status "AWAITING_PATIENT_RESPONSE"
@@ -197,12 +265,14 @@ clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$clie
 printf '%s' "$clinic_detail" | grep -Fq "Propose an alternative"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 clinic_review_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_CSRF_TOKEN" \
   --data-urlencode "approved=false" "$client_url/clinic/treatments/$TREATMENT_ID/review")
 test "$clinic_review_status" = "302"
 assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
 clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Proposed date"
 clinic_decision_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_CSRF_TOKEN" \
   --data-urlencode "proposedDate=$proposed_date" \
   --data-urlencode "proposedTime=10:30" \
   --data-urlencode "comments=CI proposed alternative" \
@@ -287,3 +357,14 @@ feedback_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$P
 test "$feedback_count" = "1"
 assert_process_finished "$PATIENT_PROCESS_ID"
 echo "Feedback persisted once and the patient feedback task completed."
+
+clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
+CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
+clinic_logout_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" -c "$clinic_cookie_jar" \
+  --data-urlencode "_csrf=$CLINIC_CSRF_TOKEN" "$client_url/clinic/logout")
+test "$clinic_logout_status" = "302"
+clinic_after_logout_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
+test "$clinic_after_logout_status" = "302"
+echo "Clinic logout invalidated the staff session."
