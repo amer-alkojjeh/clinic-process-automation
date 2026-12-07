@@ -1,5 +1,6 @@
 package io.camunda.server.clinic.service;
 
+import io.camunda.server.clinic.dto.ClinicTreatmentView;
 import io.camunda.server.clinic.dto.Treatment;
 import io.camunda.server.clinic.dto.User;
 import io.camunda.server.clinic.repository.TreatmentRepository;
