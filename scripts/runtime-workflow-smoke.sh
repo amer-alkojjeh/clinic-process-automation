@@ -8,12 +8,29 @@ set +a
 # Every normal client API request uses the internal token; use "command curl"
 # explicitly when verifying that an unauthenticated direct API request is rejected.
 curl() {
+  local header_args=(-H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN")
   if [ -n "${CLINIC_AUDIT_ACTOR_ID:-}" ]; then
-    command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" \
-      -H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID" "$@"
-  else
-    command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$@"
+    local args=("$@") method=GET url="" arg path timestamp signature
+    local i
+    for ((i=0; i<${#args[@]}; i++)); do
+      arg="${args[$i]}"
+      case "$arg" in
+        -X|--request) method="${args[$((i+1))]}" ;;
+        -XGET|-XPOST|-XPATCH|-XPUT|-XDELETE) method="${arg#-X}" ;;
+        -d|--data|--data-raw|--data-binary|--data-urlencode)
+          if [ "$method" = GET ]; then method=POST; fi ;;
+        http://*|https://*) url="$arg" ;;
+      esac
+    done
+    test -n "$url" || { echo "Cannot sign request without an absolute URL"; return 1; }
+    path=$(python3 -c 'from urllib.parse import urlsplit; import sys; print(urlsplit(sys.argv[1]).path)' "$url")
+    timestamp=$(date +%s)
+    signature=$(python3 -c 'import sys,os,hmac,hashlib,base64; actor,timestamp,method,path=sys.argv[1:]; payload="\n".join((actor,timestamp,method.upper(),path)); digest=hmac.new(os.environ["CLINIC_STAFF_ASSERTION_SECRET"].encode(),payload.encode(),hashlib.sha256).digest(); print(base64.urlsafe_b64encode(digest).rstrip(b"=").decode())' "$CLINIC_AUDIT_ACTOR_ID" "$timestamp" "$method" "$path")
+    header_args+=(-H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID"
+      -H "X-Clinic-Staff-Timestamp: $timestamp"
+      -H "X-Clinic-Staff-Signature: $signature")
   fi
+  command curl "${header_args[@]}" "$@"
 }
 
 base_url="http://localhost:$SERVER_PORT"
@@ -103,7 +120,12 @@ test -n "$CLINIC_AUDIT_ACTOR_ID"
 # Direct business API calls without a staff actor must not modify clinic data.
 missing_actor_status=$(command curl --silent --output /dev/null --write-out '%{http_code}' \
   -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$base_url/client/clinic/staff")
-test "$missing_actor_status" = "400"
+test "$missing_actor_status" = "403"
+spoofed_actor_status=$(command curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" \
+  -H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID" "$base_url/client/clinic/staff")
+test "$spoofed_actor_status" = "403"
+echo "Unsigned staff ID headers cannot impersonate a clinic administrator."
 
 assert_clinic_audit_event() {
   local expected_action="$1"
