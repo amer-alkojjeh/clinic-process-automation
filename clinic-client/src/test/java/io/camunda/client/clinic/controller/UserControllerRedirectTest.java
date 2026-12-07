@@ -18,7 +18,7 @@ class UserControllerRedirectTest {
 
     @Test
     void unauthenticatedDashboardRedirectsToDefinedLoginPage() {
-        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
+        UserController controller = new UserController(mock(UserService.class));
         assertEquals("redirect:/login", controller.dashboard(new MockHttpSession(), new ExtendedModelMap()).block());
     }
 
@@ -32,7 +32,7 @@ class UserControllerRedirectTest {
         when(service.getTreatmentsForUser(42L)).thenReturn(Mono.just(ResponseEntity.ok(List.of())));
 
         ExtendedModelMap model = new ExtendedModelMap();
-        UserController controller = new UserController(service, "clinic", "secret");
+        UserController controller = new UserController(service);
 
         assertEquals("dashboard", controller.dashboard(session, model).block());
         assertEquals(List.of(), model.get("treatments"));
@@ -40,14 +40,14 @@ class UserControllerRedirectTest {
 
     @Test
     void unauthenticatedTreatmentHistorySelectionRedirectsToLogin() {
-        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
+        UserController controller = new UserController(mock(UserService.class));
         assertEquals("redirect:/login",
                 controller.openTreatment(1L, new MockHttpSession(), new RedirectAttributesModelMap()).block());
     }
 
     @Test
     void unauthenticatedTreatmentRequestRedirectsToDefinedLoginPage() {
-        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
+        UserController controller = new UserController(mock(UserService.class));
         assertEquals("redirect:/login", controller.requestSent(
             "Routine Check Up", "2027-01-01", "09:00", "",
             new ExtendedModelMap(), new RedirectAttributesModelMap(), new MockHttpSession()
@@ -56,7 +56,7 @@ class UserControllerRedirectTest {
 
     @Test
     void unauthenticatedClinicDashboardRedirectsToStaffLogin() {
-        UserController controller = new UserController(mock(UserService.class), "clinic", "secret");
+        UserController controller = new UserController(mock(UserService.class));
         assertEquals("redirect:/clinic/login",
                 controller.clinicDashboard(new MockHttpSession(), new ExtendedModelMap()).block());
     }
