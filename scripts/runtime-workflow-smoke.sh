@@ -55,7 +55,10 @@ login_web_user() {
   location=$(awk 'tolower($1)=="location:" {sub(/\r$/, "", $2); value=$2} END {print value}' "$response_headers")
   rm -f "$response_headers"
 
-  test "$status" = "302"
+  if [[ "$status" != "302" ]]; then
+    echo "Login POST to $processing_url returned HTTP $status."
+    exit 1
+  fi
   if [[ "$login_page" == */clinic/login ]]; then
     [[ "$location" == */clinic/dashboard ]] || { echo "Clinic login did not establish a staff session: $location"; exit 1; }
   else
@@ -128,6 +131,13 @@ printf '%s' "$clinic_staff_json" | python3 -c 'import json,sys; items=json.load(
 CI_STAFF_ID=$(cat /tmp/clinic-ci-staff-id)
 test -n "$CI_STAFF_ID"
 echo "New staff account persisted in PostgreSQL."
+
+staff_auth_payload=$(printf '{"username":"%s","password":"%s"}' "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD")
+staff_auth_api_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -H "Content-Type: application/json" --data "$staff_auth_payload" \
+  "$base_url/client/clinic/staff/authenticate")
+echo "Direct staff authentication API returned HTTP $staff_auth_api_status."
+test "$staff_auth_api_status" = "200"
 
 clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
 printf '%s' "$clinic_admin_page" | grep -Fq "$CI_STAFF_USERNAME"
