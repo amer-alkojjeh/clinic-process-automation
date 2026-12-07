@@ -25,8 +25,9 @@ public class OrderProducts implements JavaDelegate {
 
         LabOrder order = orders.requestForTreatment(number.longValue());
         execution.setVariable("orderId", order.getOrderId());
-        // Retain original BPMN routing (the special-treatment loop).
-        // A subsequent business milestone should determine the meaning of this route.
-        execution.setVariable("cancelled", true);
+        // Creating a lab request does not cancel the confirmed appointment.
+        // The BPMN gateway must continue to checkout/feedback, not reopen clinic review.
+        // Physical product fulfilment remains outside this demonstration workflow.
+        execution.setVariable("cancelled", false);
     }
 }

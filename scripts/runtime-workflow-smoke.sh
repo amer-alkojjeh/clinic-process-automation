@@ -642,6 +642,17 @@ lab_history=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_P
   "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
 printf '%s' "$lab_history" | python3 -c 'import json,sys; items=json.load(sys.stdin); expected=sys.argv[1]; assert sum(x.get("value")==expected for x in items)==1, "Expected exactly one started lab process"' "$LAB_ORDER_ID"
 
+# A lab request must not be interpreted as a cancellation and return a confirmed
+# appointment to the clinic-review task, which requires an ACTIVE treatment.
+assert_process_finished "$LAB_CLINIC_PROCESS_ID"
+lab_review_count=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" \
+  "$base_url/engine-rest/task?processInstanceId=$LAB_CLINIC_PROCESS_ID&taskDefinitionKey=Task_0ted7la" | \
+  python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
+test "$lab_review_count" = "0"
+lab_treatment_status=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT status FROM treatment WHERE id=$LAB_TREATMENT_ID;" | tr -d '[:space:]')
+test "$lab_treatment_status" = "CONFIRMED"
+echo "Special-treatment clinic workflow terminated without an impossible second review or cancellation."
 echo "Specialist BPMN order persisted once, dispatched via Kafka and completed in the laboratory process without claiming a physical shipment."
 
 

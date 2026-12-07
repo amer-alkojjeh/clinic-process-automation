@@ -21,7 +21,8 @@ class LabOrderDelegatesTest {
         new OrderProducts(service).execute(execution);
 
         verify(execution).setVariable("orderId", order.getOrderId());
-        verify(execution).setVariable("cancelled", true);
+        // A laboratory order must not silently reopen a confirmed clinic appointment.
+        verify(execution).setVariable("cancelled", false);
     }
 
     @Test
