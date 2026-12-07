@@ -5,6 +5,7 @@ import io.camunda.client.clinic.dto.ClinicTreatmentView;
 import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
 import io.camunda.client.clinic.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
@@ -220,6 +221,7 @@ public class UserController {
     public String clinicLogin(
             @RequestParam String username,
             @RequestParam String password,
+            HttpServletRequest request,
             HttpSession session,
             Model model) {
 
@@ -230,7 +232,7 @@ public class UserController {
             return "clinic-login";
         }
 
-        session.changeSessionId();
+        request.changeSessionId();
         session.setAttribute("clinicStaffAuthenticated", Boolean.TRUE);
         return "redirect:/clinic/dashboard";
     }
