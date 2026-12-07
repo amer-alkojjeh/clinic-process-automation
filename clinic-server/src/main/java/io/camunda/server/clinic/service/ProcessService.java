@@ -351,16 +351,25 @@ public class ProcessService {
         return taskService.createTaskQuery().processInstanceId(processInstanceId).active().singleResult();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void cancelAppointment(Long appointmentId) {
         Treatment treatment = getTreatment(appointmentId);
+        if (treatment.getStatus() == Treatment.AppointmentStatus.COMPLETED
+                || treatment.getStatus() == Treatment.AppointmentStatus.CANCELED) {
+            throw new WorkflowConflictException("Terminal treatment cannot be canceled");
+        }
         treatment.setStatus(Treatment.AppointmentStatus.CANCELED);
         treatmentRepository.save(treatment);
         deleteProcessIfActive(treatment.getProcessInstanceId(), "Appointment canceled");
         deleteProcessIfActive(treatment.getPatientProcessInstanceId(), "Appointment canceled");
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void completeAppointment(Long appointmentId) {
         Treatment treatment = getTreatment(appointmentId);
+        if (treatment.getStatus() != Treatment.AppointmentStatus.CONFIRMED) {
+            throw new WorkflowConflictException("Only a confirmed treatment can be completed");
+        }
         treatment.setStatus(Treatment.AppointmentStatus.COMPLETED);
         treatmentRepository.save(treatment);
         deleteProcessIfActive(treatment.getProcessInstanceId(), "Appointment completed");
