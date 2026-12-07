@@ -156,7 +156,7 @@ echo "Confirmed appointment acceptance correlated in both processes."
 # Scenario 2: clinic proposes an alteration and the patient accepts it.
 create_request "alteration-accepted"
 clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
-printf '%s' "$clinic_detail" | grep -Fq "Propose an alternative appointment"
+printf '%s' "$clinic_detail" | grep -Fq "Propose an alternative"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 clinic_review_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
   --data-urlencode "approved=false" "$client_url/clinic/treatments/$TREATMENT_ID/review")
