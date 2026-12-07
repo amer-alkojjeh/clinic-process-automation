@@ -81,6 +81,26 @@ public class UserService {
                 .toEntity(Treatment.class);
     }
 
+    public Mono<ResponseEntity<Boolean>> isFeedbackAvailable(Long treatmentId, Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}/feedback-availability")
+                        .queryParam("userId", userId).build(treatmentId))
+                .retrieve()
+                .toEntity(Boolean.class);
+    }
+
+    public Mono<ResponseEntity<Void>> submitFeedback(Long treatmentId, Long userId, String rating, String comments) {
+        return webClient.post()
+                .uri("/client/treatments/{treatmentId}/feedback", treatmentId)
+                .bodyValue(Map.of(
+                        "userId", userId,
+                        "rating", rating,
+                        "comments", comments == null ? "" : comments
+                ))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {
         return webClient.get()
                 .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}")

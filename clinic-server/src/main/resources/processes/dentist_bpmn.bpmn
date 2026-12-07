@@ -417,13 +417,10 @@
         <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT1S</bpmn:timeDuration>
       </bpmn:timerEventDefinition>
     </bpmn:intermediateCatchEvent>
-    <bpmn:sendTask id="Task_06o5dkq" name="send feedback form" camunda:class="io.camunda.server.clinic.delegate.SendFeedbackForm">
-      <bpmn:extensionElements>
-        <camunda:executionListener class="io.camunda.server.clinic.delegate.SendFeedbackForm" event="start" />
-      </bpmn:extensionElements>
+    <bpmn:serviceTask id="Task_06o5dkq" name="Make feedback form available" camunda:delegateExpression="${sendFeedbackForm}">
       <bpmn:incoming>SequenceFlow_13u0d5m</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_0r6f5e6</bpmn:outgoing>
-    </bpmn:sendTask>
+    </bpmn:serviceTask>
     <bpmn:textAnnotation id="TextAnnotation_0rirn5l">
       <bpmn:text>if everything ok?</bpmn:text>
     </bpmn:textAnnotation>

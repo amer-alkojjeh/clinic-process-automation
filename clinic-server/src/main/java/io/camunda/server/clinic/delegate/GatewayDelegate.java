@@ -11,8 +11,12 @@ public class GatewayDelegate implements JavaDelegate {
         setDefault(execution, "ok", true);
         setDefault(execution, "decline", false);
         setDefault(execution, "cancelled", false);
-        setDefault(execution, "routine", false);
-        setDefault(execution, "special", true);
+
+        String treatmentType = (String) execution.getVariable("treatmentType");
+        boolean routineTreatment = "Routine Check Up / Consultancy".equalsIgnoreCase(treatmentType);
+        setDefault(execution, "routine", routineTreatment);
+        setDefault(execution, "special", !routineTreatment);
+
         setDefault(execution, "error", false);
         setDefault(execution, "done", false);
     }

@@ -119,6 +119,68 @@ public class UserController {
                 });
     }
 
+    @GetMapping("/feedback")
+    public Mono<String> feedbackPage(HttpSession session, Model model) {
+        User user = (User) session.getAttribute("user");
+        Treatment treatment = (Treatment) session.getAttribute("treatment");
+        if (user == null || treatment == null || treatment.getId() == null) {
+            model.addAttribute("error", "No treatment is available for feedback.");
+            return Mono.just("redirect:/dashboard");
+        }
+
+        return userService.isFeedbackAvailable(treatment.getId(), user.getId())
+                .map(response -> {
+                    addTreatmentDetails(model, user, treatment);
+                    if (Boolean.TRUE.equals(response.getBody())) {
+                        return "feedback";
+                    }
+                    model.addAttribute("statusMessage", "Feedback becomes available after your appointment.");
+                    return "treatmentSent";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not check feedback availability: {}", error.getMessage());
+                    model.addAttribute("statusMessage", "Feedback availability could not be checked. Please try again.");
+                    return Mono.just("treatmentSent");
+                });
+    }
+
+    @PostMapping("/submitFeedback")
+    public Mono<String> submitFeedback(
+            @RequestParam String rating,
+            @RequestParam(required = false) String comments,
+            HttpSession session,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        User user = (User) session.getAttribute("user");
+        Treatment treatment = (Treatment) session.getAttribute("treatment");
+        if (user == null || treatment == null || treatment.getId() == null) {
+            model.addAttribute("error", "No treatment is available for feedback.");
+            return Mono.just("redirect:/dashboard");
+        }
+
+        return userService.submitFeedback(treatment.getId(), user.getId(), rating, comments)
+                .map(response -> {
+                    treatment.setStatus(Treatment.AppointmentStatus.COMPLETED);
+                    session.setAttribute("treatment", treatment);
+                    return "redirect:/feedbackSubmitted";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Feedback submission failed for treatment {}: {}", treatment.getId(), error.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "Feedback could not be submitted: " + error.getMessage());
+                    return Mono.just("redirect:/feedback");
+                });
+    }
+
+    @GetMapping("/feedbackSubmitted")
+    public String feedbackSubmitted(HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        Treatment treatment = (Treatment) session.getAttribute("treatment");
+        if (user == null || treatment == null || treatment.getStatus() != Treatment.AppointmentStatus.COMPLETED) {
+            return "redirect:/dashboard";
+        }
+        return "feedback-submitted";
+    }
+
     @PostMapping("/registerUser")
     public Mono<String> registerUser(@ModelAttribute User user, RedirectAttributes redirectAttributes) {
         return userService.registerUser(user)
@@ -352,6 +414,7 @@ public class UserController {
         model.addAttribute("notes", treatment.getNotes());
         model.addAttribute("note", treatment.getNotes());
         model.addAttribute("comment", treatment.getClinicComments());
+        model.addAttribute("status", treatment.getStatus() == null ? null : treatment.getStatus().name());
     }
 
     private String statusMessage(Treatment treatment) {

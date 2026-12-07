@@ -1,8 +1,10 @@
 package io.camunda.server.clinic.service;
 
 import io.camunda.server.clinic.dto.ClinicTreatmentView;
+import io.camunda.server.clinic.dto.Feedback;
 import io.camunda.server.clinic.dto.Treatment;
 import io.camunda.server.clinic.dto.User;
+import io.camunda.server.clinic.repository.FeedbackRepository;
 import io.camunda.server.clinic.repository.TreatmentRepository;
 import io.camunda.server.clinic.repository.UserRepository;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
@@ -34,18 +36,22 @@ public class ProcessService {
     private static final String CLINIC_CONFIRMATION_TASK = "Task_0lz8l9v";
     private static final String CLINIC_ALTERATION_TASK = "Task_161mlly";
     private static final String PATIENT_ALTERATION_RESPONSE_TASK = "Task_PatientAlterationResponse";
+    private static final String PATIENT_FEEDBACK_TASK = "Task_12r8s1p";
 
     private final RuntimeService runtimeService;
     private final TaskService taskService;
     private final UserRepository userRepository;
     private final TreatmentRepository treatmentRepository;
+    private final FeedbackRepository feedbackRepository;
 
     public ProcessService(RuntimeService runtimeService, TaskService taskService,
-                          UserRepository userRepository, TreatmentRepository treatmentRepository) {
+                          UserRepository userRepository, TreatmentRepository treatmentRepository,
+                          FeedbackRepository feedbackRepository) {
         this.runtimeService = runtimeService;
         this.taskService = taskService;
         this.userRepository = userRepository;
         this.treatmentRepository = treatmentRepository;
+        this.feedbackRepository = feedbackRepository;
     }
 
     public ProcessInstance startUserProcess(User user) {
@@ -212,6 +218,54 @@ public class ProcessService {
                 ? Treatment.AppointmentStatus.CONFIRMED
                 : Treatment.AppointmentStatus.CANCELED);
         return treatmentRepository.save(treatment);
+    }
+
+    public boolean isFeedbackAvailable(Long treatmentId, Long userId) {
+        Treatment treatment = getTreatmentForUser(treatmentId, userId);
+        if (treatment.getStatus() != Treatment.AppointmentStatus.CONFIRMED
+                || treatment.getPatientProcessInstanceId() == null
+                || feedbackRepository.existsByTreatmentId(treatmentId)) {
+            return false;
+        }
+
+        String patientProcessId = treatment.getPatientProcessInstanceId();
+        if (runtimeService.createProcessInstanceQuery().processInstanceId(patientProcessId).singleResult() == null) {
+            return false;
+        }
+
+        if (!Boolean.TRUE.equals(runtimeService.getVariable(patientProcessId, "feedbackRequested"))) {
+            return false;
+        }
+
+        return findTask(patientProcessId, PATIENT_FEEDBACK_TASK) != null;
+    }
+
+    public Feedback submitFeedback(Long treatmentId, Long userId, String rating, String comments) {
+        if (rating == null || !List.of("Excellent", "Good", "Satisfactory", "Poor").contains(rating)) {
+            throw new IllegalArgumentException("The feedback rating is invalid");
+        }
+
+        Treatment treatment = getTreatmentForUser(treatmentId, userId);
+        if (!isFeedbackAvailable(treatmentId, userId)) {
+            throw new WorkflowConflictException("Feedback is not currently available for this treatment");
+        }
+
+        Task feedbackTask = requireActiveTask(treatment.getPatientProcessInstanceId(), PATIENT_FEEDBACK_TASK);
+        Feedback feedback = new Feedback();
+        feedback.setTreatmentId(treatmentId);
+        feedback.setUserId(userId);
+        feedback.setRating(rating);
+        feedback.setComments(comments == null || comments.isBlank() ? null : comments.trim());
+        Feedback savedFeedback = feedbackRepository.save(feedback);
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("feedbackSubmitted", true);
+        variables.put("feedbackRating", rating);
+        taskService.complete(feedbackTask.getId(), variables);
+
+        treatment.setStatus(Treatment.AppointmentStatus.COMPLETED);
+        treatmentRepository.save(treatment);
+        return savedFeedback;
     }
 
     public List<ClinicTreatmentView> getClinicQueue() {

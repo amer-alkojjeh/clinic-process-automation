@@ -14,6 +14,7 @@ The repository currently provides a Docker Compose development environment. The 
 | Patient–clinic integration | Message-based correlation between patient and clinic process instances |
 | Persistence | PostgreSQL |
 | Laboratory integration | Kafka order event starts the laboratory BPMN process |
+| Patient feedback | Rating and optional comments are persisted; the patient feedback task is completed |
 | Local orchestration | Docker Compose |
 | Automated verification | GitHub Actions: Maven tests and Dockerized runtime scenarios |
 
@@ -65,6 +66,8 @@ The backend port is intended for internal service communication. The Compose con
 6. The patient accepts or declines.
 7. The decision is correlated back to the clinic process.
 8. On acceptance, the patient process continues toward the appointment timer and subsequent workflow activities.
+9. After the clinic requests feedback and the patient workflow reaches its feedback task, the patient submits a rating and optional comments.
+10. Feedback is persisted in PostgreSQL and the patient feedback task is completed.
 
 ### Clinic workflow — dental_clinic_process
 
@@ -150,6 +153,7 @@ The workflow .github/workflows/verify-clinic.yml runs:
 8. End-to-end alternative appointment proposal and patient acceptance.
 9. End-to-end alternative appointment proposal and patient rejection.
 10. Kafka-to-laboratory process initiation and completion.
+11. Patient feedback availability, ownership checks, persistence, duplicate rejection, and process completion.
 
 The runtime workflow uses synthetic patient data.
 
@@ -160,7 +164,7 @@ The following parts still require implementation or a separate production design
 - Clinic staff authentication currently uses environment-configured credentials and a web session. It is a local demonstration mechanism, not a complete identity, role, or access-management system.
 - The internal clinic REST endpoints rely on the Compose network boundary. Production deployment requires service authentication and authorization.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
-- Feedback submission is not persisted; the current delegate only logs a message.
+- External email delivery is not implemented. The clinic workflow marks feedback as requested internally; patients submit feedback through the portal when the feedback user task becomes active.
 - Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
 - Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.

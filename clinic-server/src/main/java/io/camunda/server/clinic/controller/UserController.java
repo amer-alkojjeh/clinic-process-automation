@@ -98,6 +98,20 @@ public class UserController {
         return ResponseEntity.ok(processService.getTreatmentForUser(treatmentId, userId));
     }
 
+    @GetMapping("/treatments/{treatmentId}/feedback-availability")
+    public ResponseEntity<Boolean> isFeedbackAvailable(
+            @PathVariable Long treatmentId, @RequestParam Long userId) {
+        return ResponseEntity.ok(processService.isFeedbackAvailable(treatmentId, userId));
+    }
+
+    @Transactional
+    @PostMapping("/treatments/{treatmentId}/feedback")
+    public ResponseEntity<Void> submitFeedback(
+            @PathVariable Long treatmentId, @Valid @RequestBody FeedbackRequest request) {
+        processService.submitFeedback(treatmentId, request.userId(), request.rating(), request.comments());
+        return ResponseEntity.noContent().build();
+    }
+
     @Transactional
     @PostMapping("/treatments/{treatmentId}/clinic-review")
     public ResponseEntity<Treatment> reviewClinicRequest(

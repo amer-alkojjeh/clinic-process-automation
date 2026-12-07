@@ -89,6 +89,11 @@ assert_process_finished() {
 
 create_request() {
   local label="$1"
+  local appointment_offset="${2:-+2 days}"
+  local request_datetime request_date request_time
+  request_datetime=$(date -u -d "$appointment_offset" '+%F %H:%M')
+  request_date="${request_datetime% *}"
+  request_time="${request_datetime#* }"
   local email="ci-$label-$(date +%s%N)-$RANDOM@example.invalid"
   local user_payload registration user_id login patient_process_id treatment_payload response
 
@@ -109,7 +114,7 @@ create_request() {
   test "$invalid_status" = "401"
   assert_task "$patient_process_id" "treatment_request"
 
-  treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"09:00:00","notes":"CI workflow test"}' "$user_id" "$appointment_date")
+  treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"%s:00","notes":"CI workflow test"}' "$user_id" "$request_date" "$request_time")
   response=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment")
 
   USER_ID="$user_id"
@@ -193,3 +198,59 @@ assert_history_variable "$CLINIC_PROCESS_ID" "decline" true
 assert_process_finished "$CLINIC_PROCESS_ID"
 assert_process_finished "$PATIENT_PROCESS_ID"
 echo "Alteration rejection closed both correlated processes."
+
+
+# Scenario 4: a routine appointment reaches the patient feedback user task and persists feedback.
+create_request "feedback" "+3 minutes"
+assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
+post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":true}'
+assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
+post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI feedback scenario confirmation"}'
+post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
+assert_treatment_status "CONFIRMED"
+
+feedback_available=false
+for attempt in $(seq 1 240); do
+  availability=$(curl --fail --silent --show-error "$base_url/client/treatments/$TREATMENT_ID/feedback-availability?userId=$USER_ID")
+  if [ "$availability" = "true" ]; then
+    feedback_available=true
+    break
+  fi
+  sleep 1
+done
+if [ "$feedback_available" != true ]; then
+  echo "Patient feedback task did not become available."
+  docker compose logs --no-color clinic-server clinic-client
+  exit 1
+fi
+
+assert_runtime_variable "$PATIENT_PROCESS_ID" "feedbackRequested" true
+assert_runtime_variable "$CLINIC_PROCESS_ID" "routine" true
+assert_runtime_variable "$CLINIC_PROCESS_ID" "special" false
+assert_process_finished "$CLINIC_PROCESS_ID"
+
+wrong_availability_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  "$base_url/client/treatments/$TREATMENT_ID/feedback-availability?userId=999999")
+test "$wrong_availability_status" = "404"
+
+wrong_feedback_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H "Content-Type: application/json" \
+  --data "{\"userId\":999999,\"rating\":\"Excellent\",\"comments\":\"Wrong owner\"}" \
+  "$base_url/client/treatments/$TREATMENT_ID/feedback")
+test "$wrong_feedback_status" = "404"
+
+post_json "/client/treatments/$TREATMENT_ID/feedback" \
+  "{\"userId\":$USER_ID,\"rating\":\"Excellent\",\"comments\":\"CI feedback persistence test\"}"
+assert_treatment_status "COMPLETED"
+
+duplicate_feedback_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H "Content-Type: application/json" \
+  --data "{\"userId\":$USER_ID,\"rating\":\"Excellent\",\"comments\":\"Duplicate\"}" \
+  "$base_url/client/treatments/$TREATMENT_ID/feedback")
+test "$duplicate_feedback_status" = "409"
+
+feedback_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT COUNT(*) FROM patient_feedback WHERE treatment_id=$TREATMENT_ID AND rating='Excellent';" | tr -d '[:space:]')
+test "$feedback_count" = "1"
+assert_process_finished "$PATIENT_PROCESS_ID"
+echo "Feedback persisted once and the patient feedback task completed."
