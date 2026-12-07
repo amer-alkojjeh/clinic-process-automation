@@ -37,7 +37,10 @@ class SecurityConfigTest {
     private UserService userService;
 
     @MockBean
-    private ClinicAuthenticationProvider authenticationProvider;
+    private PatientAuthenticationProvider patientAuthenticationProvider;
+
+    @MockBean
+    private ClinicStaffAuthenticationProvider clinicStaffAuthenticationProvider;
 
     @Test
     void redirectsAnonymousPatientRoutesToPatientLogin() throws Exception {
@@ -62,6 +65,20 @@ class SecurityConfigTest {
     @Test
     void clinicRoleCannotAccessPatientRoutes() throws Exception {
         mockMvc.perform(get("/dashboard").with(user("clinic").roles("CLINIC_STAFF")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void ordinaryClinicStaffCannotAccessStaffAdministration() throws Exception {
+        mockMvc.perform(get("/clinic/admin/staff").with(user("assistant").roles("CLINIC_STAFF")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsClinicLoginPostWithoutCsrfToken() throws Exception {
+        mockMvc.perform(post("/clinic/login")
+                        .param("username", "clinic")
+                        .param("password", "staff-secret"))
                 .andExpect(status().isForbidden());
     }
 

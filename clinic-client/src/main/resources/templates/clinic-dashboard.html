@@ -24,7 +24,11 @@
 </head>
 <body>
 <header>
-    <h1>Clinic treatment queue</h1>
+    <div>
+        <h1>Clinic treatment queue</h1>
+        <p class="muted" th:if="${clinicStaffName}" th:text="${clinicStaffName}">Clinic staff</p>
+        <a th:if="${clinicAdmin}" th:href="@{/clinic/admin/staff}">Manage staff accounts</a>
+    </div>
     <form th:action="@{/clinic/logout}" method="post"><button type="submit">Sign out</button></form>
 </header>
 <main>

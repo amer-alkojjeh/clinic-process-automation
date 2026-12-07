@@ -10,19 +10,11 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import reactor.core.publisher.Mono;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
-class ClinicAuthenticationProviderTest {
-
-    private ClinicAuthenticationProvider provider(UserService service) {
-        return new ClinicAuthenticationProvider(service, "clinic", "staff-secret");
-    }
+class PatientAuthenticationProviderTest {
 
     @Test
     void authenticatesPatientAndReturnsOnlyNonSensitivePrincipalData() {
@@ -32,7 +24,7 @@ class ClinicAuthenticationProviderTest {
         when(service.loginUser(any(User.class))).thenReturn(Mono.just(ResponseEntity.ok(
                 new ApiResponse<>("login succeed", "patient-process-1", backendUser))));
 
-        var result = provider(service).authenticate(
+        var result = new PatientAuthenticationProvider(service).authenticate(
                 new UsernamePasswordAuthenticationToken("patient@example.invalid", "patient-secret"));
 
         PatientPrincipal principal = assertInstanceOf(PatientPrincipal.class, result.getPrincipal());
@@ -40,18 +32,7 @@ class ClinicAuthenticationProviderTest {
         assertEquals("patient@example.invalid", principal.getUsername());
         assertEquals("Patient", principal.userName());
         assertEquals("ROLE_PATIENT", result.getAuthorities().iterator().next().getAuthority());
-        assertEquals(null, principal.getPassword());
-    }
-
-    @Test
-    void authenticatesConfiguredClinicStaffWithoutCallingPatientBackend() {
-        UserService service = mock(UserService.class);
-        var result = provider(service).authenticate(
-                new UsernamePasswordAuthenticationToken("clinic", "staff-secret"));
-
-        assertEquals("clinic", result.getPrincipal());
-        assertEquals("ROLE_CLINIC_STAFF", result.getAuthorities().iterator().next().getAuthority());
-        verifyNoInteractions(service);
+        assertNull(principal.getPassword());
     }
 
     @Test
@@ -60,8 +41,9 @@ class ClinicAuthenticationProviderTest {
         when(service.loginUser(any(User.class)))
                 .thenReturn(Mono.error(new BadCredentialsException("Invalid credentials")));
 
-        assertThrows(BadCredentialsException.class, () -> provider(service).authenticate(
-                new UsernamePasswordAuthenticationToken("patient@example.invalid", "wrong")));
+        assertThrows(BadCredentialsException.class, () ->
+                new PatientAuthenticationProvider(service).authenticate(
+                        new UsernamePasswordAuthenticationToken("patient@example.invalid", "wrong")));
     }
 
     @Test
@@ -70,7 +52,8 @@ class ClinicAuthenticationProviderTest {
         when(service.loginUser(any(User.class)))
                 .thenReturn(Mono.error(new IllegalStateException("Connection refused")));
 
-        assertThrows(AuthenticationServiceException.class, () -> provider(service).authenticate(
-                new UsernamePasswordAuthenticationToken("patient@example.invalid", "secret")));
+        assertThrows(AuthenticationServiceException.class, () ->
+                new PatientAuthenticationProvider(service).authenticate(
+                        new UsernamePasswordAuthenticationToken("patient@example.invalid", "secret")));
     }
 }

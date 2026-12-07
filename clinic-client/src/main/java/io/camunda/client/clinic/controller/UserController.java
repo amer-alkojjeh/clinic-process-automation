@@ -2,6 +2,7 @@ package io.camunda.client.clinic.controller;
 
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
 import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
 import io.camunda.client.clinic.service.UserService;
@@ -22,6 +23,7 @@ import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 @Controller
 public class UserController {
@@ -289,6 +291,8 @@ public class UserController {
             return Mono.just("redirect:/clinic/login");
         }
 
+        model.addAttribute("clinicAdmin", isClinicAdmin(session));
+        model.addAttribute("clinicStaffName", session.getAttribute("clinicStaffDisplayName"));
         return userService.getClinicQueue()
                 .map(response -> {
                     model.addAttribute("treatments", response.getBody());
@@ -298,6 +302,73 @@ public class UserController {
                     LOG.warn("Could not load clinic queue: {}", error.getMessage());
                     model.addAttribute("error", "The clinic queue could not be loaded. Please try again.");
                     return Mono.just("clinic-dashboard");
+                });
+    }
+
+    @GetMapping("/clinic/admin/staff")
+    public Mono<String> clinicStaffAdministration(HttpSession session, Model model) {
+        if (!isClinicAdmin(session)) {
+            return Mono.just("redirect:/clinic/dashboard");
+        }
+
+        return userService.getClinicStaffAccounts()
+                .map(response -> {
+                    model.addAttribute("staffAccounts", response.getBody() == null ? List.of() : response.getBody());
+                    model.addAttribute("clinicStaffName", session.getAttribute("clinicStaffDisplayName"));
+                    return "clinic-staff-admin";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load clinic staff accounts: {}", error.getMessage());
+                    model.addAttribute("staffAccounts", List.of());
+                    model.addAttribute("error", "Staff accounts could not be loaded. Please try again.");
+                    return Mono.just("clinic-staff-admin");
+                });
+    }
+
+    @PostMapping("/clinic/admin/staff")
+    public Mono<String> createClinicStaffAccount(
+            @RequestParam String username,
+            @RequestParam String displayName,
+            @RequestParam String password,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        if (!isClinicAdmin(session)) {
+            return Mono.just("redirect:/clinic/dashboard");
+        }
+
+        return userService.createClinicStaffAccount(new ClinicStaffCreateRequest(username, displayName, password))
+                .map(response -> {
+                    redirectAttributes.addFlashAttribute("success", "Clinic staff account created.");
+                    return "redirect:/clinic/admin/staff";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not create clinic staff account: {}", error.getMessage());
+                    redirectAttributes.addFlashAttribute(
+                            "error", "The account could not be created. Check the username and password requirements.");
+                    return Mono.just("redirect:/clinic/admin/staff");
+                });
+    }
+
+    @PostMapping("/clinic/admin/staff/{staffId}/enabled")
+    public Mono<String> setClinicStaffEnabled(
+            @org.springframework.web.bind.annotation.PathVariable Long staffId,
+            @RequestParam boolean enabled,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        if (!isClinicAdmin(session)) {
+            return Mono.just("redirect:/clinic/dashboard");
+        }
+
+        return userService.setClinicStaffEnabled(staffId, enabled)
+                .map(response -> {
+                    redirectAttributes.addFlashAttribute(
+                            "success", enabled ? "Clinic staff account enabled." : "Clinic staff account disabled.");
+                    return "redirect:/clinic/admin/staff";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not update clinic staff account {}: {}", staffId, error.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "The staff account could not be updated.");
+                    return Mono.just("redirect:/clinic/admin/staff");
                 });
     }
 
@@ -369,6 +440,10 @@ public class UserController {
 
     private boolean isClinicStaff(HttpSession session) {
         return Boolean.TRUE.equals(session.getAttribute("clinicStaffAuthenticated"));
+    }
+
+    private boolean isClinicAdmin(HttpSession session) {
+        return "CLINIC_ADMIN".equals(session.getAttribute("clinicStaffRole"));
     }
 
     private void addTreatmentDetails(Model model, User user, Treatment treatment) {
