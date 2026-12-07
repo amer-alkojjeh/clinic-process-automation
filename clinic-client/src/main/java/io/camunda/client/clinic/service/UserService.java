@@ -1,65 +1,22 @@
-package io.camunda.client.clinic.service;
+# Local Docker Compose configuration only.
+# These credentials are for development and must be changed before any shared deployment.
 
-import io.camunda.client.clinic.dto.ApiResponse;
-import io.camunda.client.clinic.dto.ProcessTask;
-import io.camunda.client.clinic.dto.Treatment;
-import io.camunda.client.clinic.dto.User;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
+POSTGRES_USER=clinic
+POSTGRES_PASSWORD=change-me-local-only
+POSTGRES_DB=clinicdb
+JDBC_URL=jdbc:postgresql://postgres:5432/clinicdb
+POSTGRES_PORT=5432
 
-import java.util.Map;
+CAMUNDA_USER=demo
+CAMUNDA_PASSWORD=change-me-local-only
 
-@Service
-public class UserService {
+SERVER_PORT=8080
+CLIENT_PORT=8081
+SERVER_BASE_URL=http://clinic-server:8080
 
-    private final WebClient webClient;
+# Address used by the Spring Boot server inside the Compose network.
+KAFKA_BOOTSTRAP_SERVERS_LOCAL=kafka:9092
 
-    public UserService(WebClient webClient) {
-        this.webClient = webClient;
-    }
-
-    public Mono<ResponseEntity<User>> registerUser(User user) {
-        return webClient.post().uri("/client/register").bodyValue(user).retrieve().toEntity(User.class);
-    }
-
-    public Mono<Boolean> authenticateUser(User user) {
-        return webClient.post().uri("/client/authenticate").bodyValue(user).retrieve()
-                .bodyToMono(Boolean.class).defaultIfEmpty(false);
-    }
-
-    public Mono<ResponseEntity<ApiResponse<User>>> loginUser(User user) {
-        return webClient.post().uri("/client/login").bodyValue(user).retrieve()
-                .toEntity(new ParameterizedTypeReference<ApiResponse<User>>() {});
-    }
-
-    public Mono<ResponseEntity<ApiResponse<ProcessTask>>> getTaskInfo(String processInstanceId) {
-        return webClient.get()
-                .uri(uriBuilder -> uriBuilder.path("/client/task")
-                        .queryParam("processInstanceId", processInstanceId).build())
-                .retrieve()
-                .toEntity(new ParameterizedTypeReference<ApiResponse<ProcessTask>>() {});
-    }
-
-    public Mono<ResponseEntity<ApiResponse<Treatment>>> requestTreatment(Treatment treatment) {
-        return webClient.post().uri("/client/request-treatment").bodyValue(treatment).retrieve()
-                .toEntity(new ParameterizedTypeReference<ApiResponse<Treatment>>() {});
-    }
-
-    public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {
-        return webClient.get()
-                .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}")
-                        .queryParam("userId", userId).build(treatmentId))
-                .retrieve()
-                .toEntity(Treatment.class);
-    }
-
-    public Mono<ResponseEntity<Treatment>> respondToTreatment(Long treatmentId, Long userId, boolean accepted) {
-        return webClient.post().uri("/client/treatments/{treatmentId}/patient-response", treatmentId)
-                .bodyValue(Map.of("userId", userId, "accepted", accepted))
-                .retrieve()
-                .toEntity(Treatment.class);
-    }
-}
+# Local-only clinic staff login for the clinic-client interface.
+CLINIC_STAFF_USERNAME=clinic
+CLINIC_STAFF_PASSWORD=change-me-local-only
