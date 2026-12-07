@@ -2,6 +2,8 @@ package io.camunda.client.clinic.service;
 
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.ClinicStaffAccountView;
+import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
 import io.camunda.client.clinic.dto.ProcessTask;
 import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
@@ -35,6 +37,37 @@ public class UserService {
     public Mono<ResponseEntity<ApiResponse<User>>> loginUser(User user) {
         return webClient.post().uri("/client/login").bodyValue(user).retrieve()
                 .toEntity(new ParameterizedTypeReference<ApiResponse<User>>() {});
+    }
+
+    public Mono<ResponseEntity<ClinicStaffAccountView>> authenticateClinicStaff(String username, String password) {
+        return webClient.post()
+                .uri("/client/clinic/staff/authenticate")
+                .bodyValue(Map.of("username", username, "password", password))
+                .retrieve()
+                .toEntity(ClinicStaffAccountView.class);
+    }
+
+    public Mono<ResponseEntity<List<ClinicStaffAccountView>>> getClinicStaffAccounts() {
+        return webClient.get()
+                .uri("/client/clinic/staff")
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<List<ClinicStaffAccountView>>() {});
+    }
+
+    public Mono<ResponseEntity<ClinicStaffAccountView>> createClinicStaffAccount(ClinicStaffCreateRequest request) {
+        return webClient.post()
+                .uri("/client/clinic/staff")
+                .bodyValue(request)
+                .retrieve()
+                .toEntity(ClinicStaffAccountView.class);
+    }
+
+    public Mono<ResponseEntity<ClinicStaffAccountView>> setClinicStaffEnabled(Long id, boolean enabled) {
+        return webClient.patch()
+                .uri("/client/clinic/staff/{id}/enabled", id)
+                .bodyValue(Map.of("enabled", enabled))
+                .retrieve()
+                .toEntity(ClinicStaffAccountView.class);
     }
 
     public Mono<ResponseEntity<ApiResponse<ProcessTask>>> getTaskInfo(String processInstanceId) {
