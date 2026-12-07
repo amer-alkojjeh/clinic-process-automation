@@ -93,6 +93,11 @@ public class UserController {
         return ResponseEntity.ok(processService.getClinicTreatmentView(treatmentId));
     }
 
+    @GetMapping("/treatments")
+    public ResponseEntity<List<Treatment>> getTreatmentsForUser(@RequestParam Long userId) {
+        return ResponseEntity.ok(processService.getTreatmentsForUser(userId));
+    }
+
     @GetMapping("/treatments/{treatmentId}")
     public ResponseEntity<Treatment> getTreatment(@PathVariable Long treatmentId, @RequestParam Long userId) {
         return ResponseEntity.ok(processService.getTreatmentForUser(treatmentId, userId));

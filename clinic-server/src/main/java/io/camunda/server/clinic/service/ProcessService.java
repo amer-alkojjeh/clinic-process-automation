@@ -329,6 +329,13 @@ public class ProcessService {
                 .orElseThrow(() -> new ResourceNotFoundException("Treatment " + treatmentId + " not found"));
     }
 
+    public List<Treatment> getTreatmentsForUser(Long userId) {
+        if (userId == null || !userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("Patient not found");
+        }
+        return treatmentRepository.findByUserIdOrderByIdDesc(userId);
+    }
+
     public Treatment getTreatmentForUser(Long treatmentId, Long userId) {
         if (userId == null) {
             throw new ResourceNotFoundException("Treatment not found");

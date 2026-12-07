@@ -101,6 +101,14 @@ public class UserService {
                 .toBodilessEntity();
     }
 
+    public Mono<ResponseEntity<List<Treatment>>> getTreatmentsForUser(Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/treatments")
+                        .queryParam("userId", userId).build())
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<List<Treatment>>() {});
+    }
+
     public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {
         return webClient.get()
                 .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}")

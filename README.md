@@ -8,7 +8,7 @@ The repository currently provides a Docker Compose development environment. The 
 
 | Area | Implementation |
 |---|---|
-| Patient application | Registration, login, treatment request, and treatment status |
+| Patient application | Registration, login, treatment request, treatment history and status restoration after re-login |
 | Clinic staff application | Staff sign-in, treatment queue, request review, confirmation, and alternative appointment proposal |
 | Workflow engine | Camunda 7.23 with three executable BPMN processes |
 | Patient–clinic integration | Message-based correlation between patient and clinic process instances |
@@ -147,7 +147,7 @@ The workflow .github/workflows/verify-clinic.yml runs:
 2. mvn verify for clinic-client.
 3. Docker Compose configuration validation and stack startup.
 4. PostgreSQL, Kafka, application, and BPMN deployment checks.
-5. Patient registration and login, including password hashing and response-data checks.
+5. Patient registration and login, including password hashing and response-data checks and treatment history restoration after re-login.
 6. Patient ownership checks for treatment reads and responses.
 7. End-to-end clinic confirmation and patient acceptance.
 8. End-to-end alternative appointment proposal and patient acceptance.

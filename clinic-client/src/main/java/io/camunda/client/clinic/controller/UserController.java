@@ -62,7 +62,44 @@ public class UserController {
             return Mono.just("redirect:/login");
         }
         model.addAttribute("userId", user.getId());
-        return Mono.just("dashboard");
+
+        return userService.getTreatmentsForUser(user.getId())
+                .map(response -> {
+                    model.addAttribute("treatments", response.getBody());
+                    return "dashboard";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load patient treatment history: {}", error.getMessage());
+                    model.addAttribute("historyError", "Treatment history could not be loaded. Please try again.");
+                    return Mono.just("dashboard");
+                });
+    }
+
+    @GetMapping("/treatments/{treatmentId}")
+    public Mono<String> openTreatment(
+            @org.springframework.web.bind.annotation.PathVariable Long treatmentId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            return Mono.just("redirect:/login");
+        }
+
+        return userService.getTreatment(treatmentId, user.getId())
+                .map(response -> {
+                    Treatment treatment = response.getBody();
+                    if (treatment == null) {
+                        redirectAttributes.addFlashAttribute("historyError", "Treatment not found.");
+                        return "redirect:/dashboard";
+                    }
+                    session.setAttribute("treatment", treatment);
+                    return "redirect:/treatmentStatus";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not reopen patient treatment {}: {}", treatmentId, error.getMessage());
+                    redirectAttributes.addFlashAttribute("historyError", "Treatment could not be opened.");
+                    return Mono.just("redirect:/dashboard");
+                });
     }
 
     @GetMapping("/treatmentSent")

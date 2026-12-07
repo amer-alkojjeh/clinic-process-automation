@@ -22,7 +22,8 @@ appointment_date="$(date -u -d '+2 days' +%F)"
 proposed_date="$(date -u -d '+3 days' +%F)"
 
 clinic_cookie_jar="$(mktemp)"
-trap 'rm -f "$clinic_cookie_jar"' EXIT
+patient_cookie_jar="$(mktemp)"
+trap 'rm -f "$clinic_cookie_jar" "$patient_cookie_jar"' EXIT
 unauthenticated_dashboard_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$client_url/clinic/dashboard")
 test "$unauthenticated_dashboard_status" = "302"
 clinic_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -c "$clinic_cookie_jar" \
@@ -128,6 +129,7 @@ create_request() {
   treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"%s:00","notes":"CI workflow test"}' "$user_id" "$request_date" "$request_time")
   response=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment")
 
+  PATIENT_EMAIL="$email"
   USER_ID="$user_id"
   TREATMENT_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
   CLINIC_PROCESS_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["processInstanceId"])')
@@ -141,6 +143,26 @@ create_request() {
 
 # Scenario 1: clinic confirms the requested appointment and the patient accepts.
 create_request "confirmed-accepted"
+
+# A newly authenticated browser session must be able to recover persisted treatment requests.
+patient_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -c "$patient_cookie_jar" \
+  --data-urlencode "email=$PATIENT_EMAIL" \
+  --data-urlencode "password=ci-only" \
+  "$client_url/loginUser")
+test "$patient_login_status" = "302"
+
+patient_dashboard=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/dashboard")
+printf '%s' "$patient_dashboard" | grep -Fq "My treatment requests"
+printf '%s' "$patient_dashboard" | grep -Fq "/treatments/$TREATMENT_ID"
+
+restore_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$patient_cookie_jar" "$client_url/treatments/$TREATMENT_ID")
+test "$restore_status" = "302"
+patient_status_page=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/treatmentStatus")
+printf '%s' "$patient_status_page" | grep -Fq "awaiting clinic review"
+echo "Patient re-login recovered persisted treatment history and status."
+
 clinic_dashboard=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 printf '%s' "$clinic_dashboard" | grep -Fq "CI confirmed-accepted"
 clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")

@@ -10,4 +10,5 @@ public interface TreatmentRepository extends JpaRepository<Treatment, Long> {
     Optional<Treatment> findByUserIdAndStatus(Long userId, Treatment.AppointmentStatus status);
 
     List<Treatment> findByStatusInOrderByDateAscTimeAsc(List<Treatment.AppointmentStatus> statuses);
+    List<Treatment> findByUserIdOrderByIdDesc(Long userId);
 }
