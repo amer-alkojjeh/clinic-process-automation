@@ -1,41 +1,32 @@
 package io.camunda.server.clinic.delegate;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.server.clinic.dto.LabOrder;
+import io.camunda.server.clinic.service.LabOrderService;
 import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.engine.delegate.JavaDelegate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
-
+/**
+ * Save an order in the same database transaction as BPMN progression.
+ * The scheduled publisher sends committed requests; do not emit Kafka messages
+ * from within the Camunda transaction.
+ */
 @Component("orderProducts")
 public class OrderProducts implements JavaDelegate {
+    private final LabOrderService orders;
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(OrderProducts.class);
-    private final KafkaTemplate<String, String> kafkaTemplate;
-
-    @Autowired
-    public OrderProducts(KafkaTemplate<String, String> kafkaTemplate) {
-        this.kafkaTemplate = kafkaTemplate;
-    }
-
-    public record OrderEvent(String orderId, String productId) {}
+    public OrderProducts(LabOrderService orders) { this.orders = orders; }
 
     @Override
-    public void execute(DelegateExecution execution) throws JsonProcessingException {
-        LOGGER.info("Ordering Process started....");
+    public void execute(DelegateExecution execution) {
+        Object rawTreatment = execution.getVariable("treatmentId");
+        if (!(rawTreatment instanceof Number number))
+            throw new IllegalStateException("Lab order requires treatmentId process variable");
+
+        LabOrder order = orders.requestForTreatment(number.longValue());
+        execution.setVariable("orderId", order.getOrderId());
+        // Retain original BPMN routing (the special-treatment loop).
+        // A subsequent business milestone should determine the meaning of this route.
         execution.setVariable("cancelled", true);
-
-        String orderId = UUID.randomUUID().toString();
-
-        OrderEvent event = new OrderEvent(orderId, "123");
-        String payload = new ObjectMapper().writeValueAsString(event);
-
-        kafkaTemplate.send("order-topic", orderId, payload);
-        execution.setVariable("orderId", orderId);
     }
 }
