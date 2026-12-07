@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+set -a
+. ./.env
+set +a
+
+base_url="http://localhost:$SERVER_PORT"
+appointment_date="$(date -u -d '+2 days' +%F)"
+proposed_date="$(date -u -d '+3 days' +%F)"
+
+assert_task() {
+  local process_id="$1"
+  local task_key="$2"
+  local tasks
+  tasks=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$process_id")
+  printf '%s' "$tasks" | python3 -c 'import json,sys; key=sys.argv[1]; tasks=json.load(sys.stdin); assert any(t.get("taskDefinitionKey")==key for t in tasks), "Expected active task: "+key' "$task_key"
+}
+
+post_json() {
+  local path="$1"
+  local payload="$2"
+  curl --fail --silent --show-error -H "Content-Type: application/json" --data "$payload" "$base_url$path" >/dev/null
+}
+
+assert_treatment_status() {
+  local expected="$1"
+  local treatment
+  treatment=$(curl --fail --silent --show-error "$base_url/client/treatments/$TREATMENT_ID")
+  printf '%s' "$treatment" | python3 -c 'import json,sys; expected=sys.argv[1]; actual=json.load(sys.stdin).get("status"); assert actual==expected, f"Expected status {expected}, got {actual}"' "$expected"
+}
+
+assert_runtime_variable() {
+  local process_id="$1"
+  local variable_name="$2"
+  local expected="$3"
+  local variables
+  variables=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/variable-instance?processInstanceId=$process_id&variableName=$variable_name")
+  printf '%s' "$variables" | python3 -c 'import json,sys; expected=sys.argv[2].lower()=="true"; values=json.load(sys.stdin); assert any(v.get("value") is expected for v in values), f"Variable {sys.argv[1]} did not equal {expected}"' "$variable_name" "$expected"
+}
+
+assert_history_variable() {
+  local process_id="$1"
+  local variable_name="$2"
+  local expected="$3"
+  local variables
+  variables=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/variable-instance?processInstanceId=$process_id&variableName=$variable_name")
+  printf '%s' "$variables" | python3 -c 'import json,sys; expected=sys.argv[2].lower()=="true"; values=json.load(sys.stdin); assert any(v.get("value") is expected for v in values), f"Historic variable {sys.argv[1]} did not equal {expected}"' "$variable_name" "$expected"
+}
+
+assert_process_finished() {
+  local process_id="$1"
+  local history
+  history=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/process-instance?processInstanceId=$process_id")
+  printf '%s' "$history" | python3 -c 'import json,sys; items=json.load(sys.stdin); assert any(item.get("endTime") for item in items), "Expected process to be finished"'
+}
+
+create_request() {
+  local label="$1"
+  local email="ci-$label-$(date +%s%N)-$RANDOM@example.invalid"
+  local user_payload registration user_id login patient_process_id treatment_payload response
+
+  user_payload=$(printf '{"email":"%s","userName":"CI %s","password":"ci-only","phoneNumber":"0000000000"}' "$email" "$label")
+  registration=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/register")
+  user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+
+  login=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/login")
+  patient_process_id=$(printf '%s' "$login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["processInstanceId"])')
+  assert_task "$patient_process_id" "treatment_request"
+
+  treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"09:00:00","notes":"CI workflow test"}' "$user_id" "$appointment_date")
+  response=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment")
+
+  TREATMENT_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
+  CLINIC_PROCESS_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["processInstanceId"])')
+  PATIENT_PROCESS_ID=$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["patientProcessInstanceId"])')
+
+  test -n "$TREATMENT_ID"
+  test -n "$CLINIC_PROCESS_ID"
+  test -n "$PATIENT_PROCESS_ID"
+  echo "Created $label treatment $TREATMENT_ID."
+}
+
+# Scenario 1: clinic confirms the requested appointment and the patient accepts.
+create_request "confirmed-accepted"
+assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
+post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":true}'
+assert_treatment_status "AWAITING_CLINIC_DECISION"
+assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
+post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI clinic confirmation"}'
+assert_treatment_status "AWAITING_PATIENT_RESPONSE"
+assert_runtime_variable "$PATIENT_PROCESS_ID" "confirmation" true
+post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":true}'
+assert_treatment_status "CONFIRMED"
+assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
+assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
+echo "Confirmed appointment acceptance correlated in both processes."
+
+# Scenario 2: clinic proposes an alteration and the patient accepts it.
+create_request "alteration-accepted"
+assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
+post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":false}'
+assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
+clinic_decision=$(printf '{"proposedDate":"%s","proposedTime":"10:30:00","comments":"CI proposed alternative"}' "$proposed_date")
+post_json "/client/treatments/$TREATMENT_ID/clinic-decision" "$clinic_decision"
+assert_task "$PATIENT_PROCESS_ID" "Task_PatientAlterationResponse"
+post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":true}'
+assert_treatment_status "CONFIRMED"
+assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
+assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
+echo "Alteration acceptance correlated in both processes."
+
+# Scenario 3: clinic proposes an alteration and the patient declines it.
+create_request "alteration-declined"
+assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
+post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":false}'
+assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
+clinic_decision=$(printf '{"proposedDate":"%s","proposedTime":"11:00:00","comments":"CI proposed alternative"}' "$proposed_date")
+post_json "/client/treatments/$TREATMENT_ID/clinic-decision" "$clinic_decision"
+assert_task "$PATIENT_PROCESS_ID" "Task_PatientAlterationResponse"
+post_json "/client/treatments/$TREATMENT_ID/patient-response" '{"accepted":false}'
+assert_treatment_status "CANCELED"
+assert_history_variable "$CLINIC_PROCESS_ID" "decline" true
+assert_process_finished "$CLINIC_PROCESS_ID"
+assert_process_finished "$PATIENT_PROCESS_ID"
+echo "Alteration rejection closed both correlated processes."

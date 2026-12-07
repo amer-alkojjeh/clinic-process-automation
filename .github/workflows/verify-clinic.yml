@@ -105,43 +105,8 @@ jobs:
             fi
           done
 
-      - name: Exercise patient and clinic process APIs
-        run: |
-          set -euo pipefail
-          set -a
-          . ./.env
-          set +a
-          base_url="http://localhost:$SERVER_PORT"
-          email="ci-smoke-$(date +%s)@example.invalid"
-          user_payload=$(printf '{"email":"%s","userName":"CI Smoke","password":"ci-only","phoneNumber":"0000000000"}' "$email")
-
-          registration=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/register")
-          user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          test -n "$user_id"
-          echo "Registered synthetic patient: $user_id"
-
-          login=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/login")
-          process_id=$(printf '%s' "$login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["processInstanceId"])')
-          test -n "$process_id"
-          echo "Started patient process: $process_id"
-
-          patient_tasks=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$process_id")
-          printf '%s' "$patient_tasks" | python3 -c 'import json,sys; tasks=json.load(sys.stdin); assert any(task.get("taskDefinitionKey")=="treatment_request" for task in tasks), "treatment_request user task was not created"'
-          echo "Patient process reached treatment_request."
-
-          treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"2027-01-01T00:00:00.000+00:00","time":"09:00:00","notes":"CI runtime smoke test","status":"ACTIVE"}' "$user_id")
-          curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment"
-          clinic_instances=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/process-instance?processDefinitionKey=dental_clinic_process")
-          printf '%s' "$clinic_instances" | python3 -c 'import json,sys; instances=json.load(sys.stdin); assert len(instances)>0, "dental_clinic_process instance was not created"'
-          clinic_process_id=$(printf '%s' "$clinic_instances" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
-          clinic_tasks=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$clinic_process_id")
-          printf '%s' "$clinic_tasks" | python3 -c 'import json,sys; tasks=json.load(sys.stdin); assert any(task.get("taskDefinitionKey")=="Task_0lz8l9v" for task in tasks), "clinic process did not reach treatment confirmation"'
-          echo "Clinic process reached the treatment confirmation user task."
-
-          patient_tasks_after=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$process_id")
-          if printf '%s' "$patient_tasks_after" | python3 -c 'import json,sys; sys.exit(0 if any(task.get("taskDefinitionKey")=="treatment_request" for task in json.load(sys.stdin)) else 1)'; then
-            echo "::warning::The patient process remains at treatment_request after the separate clinic process was started; application-level correlation/completion is not implemented."
-          fi
+      - name: Exercise correlated patient and clinic workflows
+        run: bash scripts/runtime-workflow-smoke.sh
 
       - name: Exercise Kafka-to-laboratory process correlation
         run: |
