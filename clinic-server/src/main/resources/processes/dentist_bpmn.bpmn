@@ -48,15 +48,20 @@
       <bpmn:incoming>SequenceFlow_0va2p5d</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_0wegj0a</bpmn:outgoing>
     </bpmn:receiveTask>
-    <bpmn:exclusiveGateway id="ExclusiveGateway_1hsmimy">
+    <bpmn:userTask id="Task_PatientAlterationResponse" name="Respond to proposed alteration">
       <bpmn:incoming>SequenceFlow_09tqbp9</bpmn:incoming>
+      <bpmn:outgoing>SequenceFlow_PatientAlterationResponse</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ExclusiveGateway_1hsmimy">
+      <bpmn:incoming>SequenceFlow_0wegj0a</bpmn:incoming>
+      <bpmn:incoming>SequenceFlow_PatientAlterationResponse</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1kmn9dl</bpmn:outgoing>
       <bpmn:outgoing>SequenceFlow_0hm083p</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="Task_0trr3ws" name="alteration accepted">
+    <bpmn:serviceTask id="Task_0trr3ws" name="Notify clinic: alteration accepted" camunda:delegateExpression="${sendPatientDecision}">
       <bpmn:incoming>SequenceFlow_1kmn9dl</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1slw0i1</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="ExclusiveGateway_0x7dbx9">
       <bpmn:incoming>SequenceFlow_1ry3gjs</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_038xvst</bpmn:outgoing>
@@ -65,10 +70,10 @@
     <bpmn:endEvent id="EndEvent_08xqtey">
       <bpmn:incoming>SequenceFlow_038xvst</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:userTask id="Task_0xhqmfi" name="decline alteration">
+    <bpmn:serviceTask id="Task_0xhqmfi" name="Notify clinic: alteration declined" camunda:delegateExpression="${sendPatientDecision}">
       <bpmn:incoming>SequenceFlow_0hm083p</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1ry3gjs</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="ExclusiveGateway_12maxzm">
       <bpmn:incoming>SequenceFlow_0wegj0a</bpmn:incoming>
       <bpmn:incoming>SequenceFlow_1slw0i1</bpmn:incoming>
@@ -121,7 +126,7 @@
     <bpmn:sequenceFlow id="SequenceFlow_0va2p5d" name="Confirmation" sourceRef="ExclusiveGateway_18d9509" targetRef="Task_0dhfhn4">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${confirmation==true}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="SequenceFlow_09tqbp9" name="alteration" sourceRef="ExclusiveGateway_18d9509" targetRef="ExclusiveGateway_1hsmimy">
+    <bpmn:sequenceFlow id="SequenceFlow_09tqbp9" name="alteration" sourceRef="ExclusiveGateway_18d9509" targetRef="Task_PatientAlterationResponse">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${confirmation!=true}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="SequenceFlow_1kmn9dl" name="accept" sourceRef="ExclusiveGateway_1hsmimy" targetRef="Task_0trr3ws">
@@ -137,7 +142,8 @@
     <bpmn:sequenceFlow id="SequenceFlow_1cic0bb" name="new request" sourceRef="ExclusiveGateway_0x7dbx9" targetRef="ExclusiveGateway_0bcd5ys">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${done!=true}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="SequenceFlow_0wegj0a" sourceRef="Task_0dhfhn4" targetRef="ExclusiveGateway_12maxzm" />
+    <bpmn:sequenceFlow id="SequenceFlow_0wegj0a" sourceRef="Task_0dhfhn4" targetRef="ExclusiveGateway_1hsmimy" />
+    <bpmn:sequenceFlow id="SequenceFlow_PatientAlterationResponse" sourceRef="Task_PatientAlterationResponse" targetRef="ExclusiveGateway_1hsmimy" />
     <bpmn:sequenceFlow id="SequenceFlow_1slw0i1" sourceRef="Task_0trr3ws" targetRef="ExclusiveGateway_12maxzm" />
     <bpmn:sequenceFlow id="SequenceFlow_1f56bt2" sourceRef="ExclusiveGateway_1apzmg5" targetRef="IntermediateThrowEvent_1yzisch" />
     <bpmn:sequenceFlow id="SequenceFlow_0fg41f2" sourceRef="ExclusiveGateway_12maxzm" targetRef="ExclusiveGateway_1apzmg5" />
@@ -259,13 +265,13 @@
       <bpmn:outgoing>SequenceFlow_182r2hf</bpmn:outgoing>
       <bpmn:outgoing>SequenceFlow_0g08xqc</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:manualTask id="Task_0ted7la" name="review request">
+    <bpmn:userTask id="Task_0ted7la" name="review request">
       <bpmn:extensionElements>
         <camunda:executionListener class="io.camunda.server.clinic.delegate.GatewayDelegate" event="start" />
       </bpmn:extensionElements>
       <bpmn:incoming>SequenceFlow_0fvbi4e</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1lao3sv</bpmn:outgoing>
-    </bpmn:manualTask>
+    </bpmn:userTask>
     <bpmn:exclusiveGateway id="ExclusiveGateway_0v8kyay">
       <bpmn:incoming>SequenceFlow_1umztiv</bpmn:incoming>
       <bpmn:incoming>SequenceFlow_02n9jf4</bpmn:incoming>
@@ -306,13 +312,10 @@
       <bpmn:incoming>SequenceFlow_0htz2eo</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_0ar68o5</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sendTask id="Task_15an9ix" name="Send Email" camunda:class="io.camunda.server.clinic.delegate.SendEmail">
-      <bpmn:extensionElements>
-        <camunda:executionListener class="io.camunda.server.clinic.delegate.SendEmail" event="start" />
-      </bpmn:extensionElements>
+    <bpmn:serviceTask id="Task_15an9ix" name="Notify patient of clinic decision" camunda:delegateExpression="${sendClinicDecision}">
       <bpmn:incoming>SequenceFlow_1rw9l77</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1g6uv9o</bpmn:outgoing>
-    </bpmn:sendTask>
+    </bpmn:serviceTask>
     <bpmn:startEvent id="StartEvent_15tl6wk">
       <bpmn:outgoing>SequenceFlow_0y1pscn</bpmn:outgoing>
       <bpmn:messageEventDefinition messageRef="Message_0puy24q" />
@@ -465,12 +468,12 @@
   </bpmn:process>
   <bpmn:error id="Error_1b15tw9" name="Error_01j68hu" />
   <bpmn:signal id="Signal_1u80hna" name="Signal_3rov5fs" />
-  <bpmn:message id="Message_17feca7" name="Message_37h7f82" />
+  <bpmn:message id="Message_17feca7" name="ClinicDecision" />
   <bpmn:error id="Error_0lz6qp5" name="Error_0nbv4k2" errorCode="404" />
-  <bpmn:message id="Message_0tewei2" name="Message_0u2h8bs" />
+  <bpmn:message id="Message_0tewei2" name="PatientDecision" />
   <bpmn:error id="Error_1r8m2ax" name="Error_31fkhil" errorCode="404" />
-  <bpmn:message id="Message_1xiandg" name="Message_2tifnnq" />
-  <bpmn:message id="Message_0puy24q" name="Message_38vouof" />
+  <bpmn:message id="Message_1xiandg" name="PatientConfirmationResponse" />
+  <bpmn:message id="Message_0puy24q" name="ClinicTreatmentRequest" />
   <bpmn:message id="Message_1cdtr5b" name="LabProcessStartMessage" />
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_0noxxkb">
@@ -504,6 +507,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="UserTask_03y0jhv_di" bpmnElement="Task_0xhqmfi">
         <dc:Bounds x="1232" y="753" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PatientAlterationResponse_di" bpmnElement="Task_PatientAlterationResponse">
+        <dc:Bounds x="980" y="800" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ExclusiveGateway_12maxzm_di" bpmnElement="ExclusiveGateway_12maxzm" isMarkerVisible="true">
         <dc:Bounds x="1413" y="557" width="50" height="50" />
@@ -595,11 +601,16 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="SequenceFlow_09tqbp9_di" bpmnElement="SequenceFlow_09tqbp9">
         <di:waypoint x="991" y="693" />
-        <di:waypoint x="991" y="733" />
-        <di:waypoint x="1101" y="733" />
+        <di:waypoint x="991" y="840" />
+        <di:waypoint x="980" y="840" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1025" y="715" width="46" height="14" />
+          <dc:Bounds x="1000" y="760" width="46" height="14" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SequenceFlow_PatientAlterationResponse_di" bpmnElement="SequenceFlow_PatientAlterationResponse">
+        <di:waypoint x="1080" y="840" />
+        <di:waypoint x="1126" y="840" />
+        <di:waypoint x="1126" y="758" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="SequenceFlow_1kmn9dl_di" bpmnElement="SequenceFlow_1kmn9dl">
         <di:waypoint x="1126" y="708" />
@@ -638,8 +649,8 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="SequenceFlow_0wegj0a_di" bpmnElement="SequenceFlow_0wegj0a">
-        <di:waypoint x="1176" y="582" />
-        <di:waypoint x="1413" y="582" />
+        <di:waypoint x="1126" y="622" />
+        <di:waypoint x="1126" y="708" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="SequenceFlow_1slw0i1_di" bpmnElement="SequenceFlow_1slw0i1">
         <di:waypoint x="1332" y="668" />

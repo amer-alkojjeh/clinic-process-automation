@@ -1,65 +1,54 @@
 package io.camunda.server.clinic.service;
 
-import ch.qos.logback.classic.Logger;
 import io.camunda.server.clinic.dto.Treatment;
 import io.camunda.server.clinic.dto.User;
 import io.camunda.server.clinic.repository.TreatmentRepository;
 import io.camunda.server.clinic.repository.UserRepository;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
+import io.camunda.server.clinic.validation.WorkflowConflictException;
 import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.TaskService;
 import org.camunda.bpm.engine.runtime.ProcessInstance;
 import org.camunda.bpm.engine.task.Task;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.sql.Time;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
 @Service
 public class ProcessService {
-    Logger LOG = (Logger) LoggerFactory.getLogger(ProcessService.class);
-    @Autowired
-    private RuntimeService runtimeService;
-    @Autowired
-    private TaskService taskService;
-    @Autowired
-    private UserRepository userRepository;
-    @Autowired
-    private TreatmentRepository treatmentRepository;
+
+    private static final String PATIENT_REQUEST_TASK = "treatment_request";
+    private static final String CLINIC_REVIEW_TASK = "Task_0ted7la";
+    private static final String CLINIC_CONFIRMATION_TASK = "Task_0lz8l9v";
+    private static final String CLINIC_ALTERATION_TASK = "Task_161mlly";
+    private static final String PATIENT_ALTERATION_RESPONSE_TASK = "Task_PatientAlterationResponse";
+
+    private final RuntimeService runtimeService;
+    private final TaskService taskService;
+    private final UserRepository userRepository;
+    private final TreatmentRepository treatmentRepository;
+
+    public ProcessService(RuntimeService runtimeService, TaskService taskService,
+                          UserRepository userRepository, TreatmentRepository treatmentRepository) {
+        this.runtimeService = runtimeService;
+        this.taskService = taskService;
+        this.userRepository = userRepository;
+        this.treatmentRepository = treatmentRepository;
+    }
 
     public ProcessInstance startUserProcess(User user) {
-        LOG.info("Starting user process for user: {}", user.getEmail());
         User foundUser = userRepository.findByEmail(user.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User with email " + user.getEmail() + " not found"));
         return runtimeService.startProcessInstanceByKey("user_process", Map.of("userId", foundUser.getId()));
-    }
-
-    public void startClinicProcess(Treatment treatment) {
-        runtimeService.startProcessInstanceByKey("dental_clinic_process", Map.of("treatmentId", treatment.getId()));
-    }
-
-    public void completeLoginTask(User user) {
-        Task task = taskService.createTaskQuery()
-                .taskDefinitionKey("login_user")
-                .processVariableValueEquals("userId", user.getId())
-                .singleResult();
-
-        if (task == null) {
-            startUserProcess(user);
-            task = taskService.createTaskQuery()
-                    .taskDefinitionKey("login_user")
-                    .processVariableValueEquals("userId", user.getId())
-                    .singleResult();
-        }
-
-        Map<String, Object> vars = new HashMap<>();
-        vars.put("user_name", user.getUserName());
-        vars.put("password", user.getPassword());
-        vars.put("number", user.getPhoneNumber());
-
-        taskService.complete(task.getId(), vars);
     }
 
     public ProcessInstance getUserProcessInstance(User user) {
@@ -67,54 +56,239 @@ public class ProcessService {
                 .processDefinitionKey("user_process")
                 .variableValueEquals("userId", user.getId())
                 .singleResult();
-
-        if (instance != null) {
-            return instance;
-        }
-        return startUserProcess(user);
+        return instance != null ? instance : startUserProcess(user);
     }
 
-    public ProcessInstance startNewUserProcess(User user) {
-        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(
-                "dental_appointment_process",
-                Map.of("userId", user.getId(), "email", user.getEmail())
-        );
+    public Treatment startTreatmentWorkflow(Treatment treatment, User user) {
+        ProcessInstance patientProcess = getUserProcessInstance(user);
+        Task requestTask = requireActiveTask(patientProcess.getId(), PATIENT_REQUEST_TASK);
 
-        Treatment treatment = new Treatment();
-        treatment.setUserId(user.getId());
-        treatment.setProcessInstanceId(processInstance.getId());
+        String requestedDate = formatDate(treatment.getDate());
+        String requestedTime = requireTime(treatment.getTime()).toString();
+        String duration = calculateAppointmentDuration(treatment.getDate(), treatment.getTime());
+
         treatment.setStatus(Treatment.AppointmentStatus.ACTIVE);
-        treatmentRepository.save(treatment);
+        treatment = treatmentRepository.save(treatment);
 
-        return processInstance;
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("userId", user.getId());
+        variables.put("treatmentId", treatment.getId());
+        variables.put("requestedDate", requestedDate);
+        variables.put("requestedTime", requestedTime);
+        variables.put("treatmentType", treatment.getType());
+        variables.put("notes", treatment.getNotes());
+        variables.put("duration", duration);
+        variables.put("accept", false);
+        variables.put("done", false);
+        taskService.complete(requestTask.getId(), variables);
+
+        Map<String, Object> clinicVariables = new HashMap<>(variables);
+        clinicVariables.put("patientProcessInstanceId", patientProcess.getId());
+        ProcessInstance clinicProcess = runtimeService.startProcessInstanceByMessage(
+                "Message_38vouof", String.valueOf(treatment.getId()), clinicVariables);
+
+        runtimeService.setVariable(patientProcess.getId(), "clinicProcessInstanceId", clinicProcess.getId());
+        treatment.setPatientProcessInstanceId(patientProcess.getId());
+        treatment.setProcessInstanceId(clinicProcess.getId());
+        return treatmentRepository.save(treatment);
     }
 
-    public void cancelAppointment(Long appointmentId) {
-        Treatment treatment = treatmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+    public Treatment reviewClinicRequest(Long treatmentId, boolean approved) {
+        Treatment treatment = getTreatment(treatmentId);
+        if (treatment.getStatus() != Treatment.AppointmentStatus.ACTIVE) {
+            throw new WorkflowConflictException("Treatment is not awaiting clinic review");
+        }
 
-        treatment.setStatus(Treatment.AppointmentStatus.CANCELED);
-        treatmentRepository.save(treatment);
-
-        runtimeService.deleteProcessInstance(treatment.getProcessInstanceId(), "Appointment canceled");
+        Task task = requireActiveTask(treatment.getProcessInstanceId(), CLINIC_REVIEW_TASK);
+        taskService.complete(task.getId(), Map.of("ok", approved));
+        treatment.setStatus(Treatment.AppointmentStatus.AWAITING_CLINIC_DECISION);
+        return treatmentRepository.save(treatment);
     }
 
-    public void completeAppointment(Long appointmentId) {
-        Treatment treatment = treatmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+    public Treatment completeClinicDecision(Long treatmentId, String proposedDate, String proposedTime, String comments) {
+        Treatment treatment = getTreatment(treatmentId);
+        if (treatment.getStatus() != Treatment.AppointmentStatus.AWAITING_CLINIC_DECISION) {
+            throw new WorkflowConflictException("Treatment is not awaiting a clinic decision");
+        }
 
-        treatment.setStatus(Treatment.AppointmentStatus.COMPLETED);
+        Task confirmationTask = findTask(treatment.getProcessInstanceId(), CLINIC_CONFIRMATION_TASK);
+        Task alterationTask = findTask(treatment.getProcessInstanceId(), CLINIC_ALTERATION_TASK);
+        if ((confirmationTask == null) == (alterationTask == null)) {
+            throw new WorkflowConflictException("Expected exactly one active clinic decision task");
+        }
+
+        boolean confirmed = confirmationTask != null;
+        Task task = confirmed ? confirmationTask : alterationTask;
+        String decisionDate;
+        String decisionTime;
+
+        if (confirmed) {
+            decisionDate = formatDate(treatment.getDate());
+            decisionTime = requireTime(treatment.getTime()).toString();
+            treatment.setProposedDate(null);
+            treatment.setProposedTime(null);
+        } else {
+            if (proposedDate == null || proposedDate.isBlank()
+                    || proposedTime == null || proposedTime.isBlank()) {
+                throw new IllegalArgumentException("A proposed date and time are required for an alteration");
+            }
+            LocalDate parsedDate = LocalDate.parse(proposedDate);
+            LocalTime parsedTime = LocalTime.parse(proposedTime);
+            Time sqlTime = Time.valueOf(parsedTime);
+            Date sqlDate = java.sql.Date.valueOf(parsedDate);
+            calculateAppointmentDuration(sqlDate, sqlTime);
+            treatment.setProposedDate(sqlDate);
+            treatment.setProposedTime(sqlTime);
+            decisionDate = parsedDate.toString();
+            decisionTime = parsedTime.toString();
+        }
+
+        treatment.setClinicConfirmed(confirmed);
+        treatment.setClinicComments(comments);
+        treatment.setStatus(Treatment.AppointmentStatus.AWAITING_PATIENT_RESPONSE);
         treatmentRepository.save(treatment);
 
-        runtimeService.deleteProcessInstance(treatment.getProcessInstanceId(), "Appointment completed");
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("confirmation", confirmed);
+        variables.put("proposedDate", decisionDate);
+        variables.put("proposedTime", decisionTime);
+        variables.put("clinicComments", comments);
+        taskService.complete(task.getId(), variables);
+        return treatment;
+    }
+
+    public Treatment respondToClinicDecision(Long treatmentId, boolean accepted) {
+        Treatment treatment = getTreatment(treatmentId);
+        if (treatment.getStatus() != Treatment.AppointmentStatus.AWAITING_PATIENT_RESPONSE) {
+            throw new WorkflowConflictException("Treatment is not awaiting a patient response");
+        }
+
+        String patientProcessId = treatment.getPatientProcessInstanceId();
+        if (patientProcessId == null
+                || runtimeService.createProcessInstanceQuery().processInstanceId(patientProcessId).singleResult() == null) {
+            throw new WorkflowConflictException("The patient workflow is no longer active");
+        }
+
+        Object confirmationValue = runtimeService.getVariable(patientProcessId, "confirmation");
+        if (!(confirmationValue instanceof Boolean)) {
+            throw new WorkflowConflictException("The clinic decision has not reached the patient workflow");
+        }
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("accept", accepted);
+        variables.put("done", !accepted);
+
+        if (accepted && !treatment.isClinicConfirmed()) {
+            if (treatment.getProposedDate() == null || treatment.getProposedTime() == null) {
+                throw new WorkflowConflictException("The proposed appointment details are missing");
+            }
+            treatment.setDate(treatment.getProposedDate());
+            treatment.setTime(treatment.getProposedTime());
+            treatment.setProposedDate(null);
+            treatment.setProposedTime(null);
+            variables.put("requestedDate", formatDate(treatment.getDate()));
+            variables.put("requestedTime", treatment.getTime().toString());
+            variables.put("duration", calculateAppointmentDuration(treatment.getDate(), treatment.getTime()));
+        }
+
+        if (Boolean.TRUE.equals(confirmationValue)) {
+            runtimeService.createMessageCorrelation("Message_2tifnnq")
+                    .processInstanceId(patientProcessId)
+                    .setVariables(variables)
+                    .correlate();
+        } else {
+            Task responseTask = requireActiveTask(patientProcessId, PATIENT_ALTERATION_RESPONSE_TASK);
+            taskService.complete(responseTask.getId(), variables);
+        }
+
+        treatment.setStatus(accepted
+                ? Treatment.AppointmentStatus.CONFIRMED
+                : Treatment.AppointmentStatus.CANCELED);
+        return treatmentRepository.save(treatment);
+    }
+
+    public Treatment getTreatment(Long treatmentId) {
+        return treatmentRepository.findById(treatmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Treatment " + treatmentId + " not found"));
     }
 
     public Task getTaskByProcessInstanceId(String processInstanceId) {
+        return taskService.createTaskQuery().processInstanceId(processInstanceId).active().singleResult();
+    }
+
+    public void cancelAppointment(Long appointmentId) {
+        Treatment treatment = getTreatment(appointmentId);
+        treatment.setStatus(Treatment.AppointmentStatus.CANCELED);
+        treatmentRepository.save(treatment);
+        deleteProcessIfActive(treatment.getProcessInstanceId(), "Appointment canceled");
+        deleteProcessIfActive(treatment.getPatientProcessInstanceId(), "Appointment canceled");
+    }
+
+    public void completeAppointment(Long appointmentId) {
+        Treatment treatment = getTreatment(appointmentId);
+        treatment.setStatus(Treatment.AppointmentStatus.COMPLETED);
+        treatmentRepository.save(treatment);
+        deleteProcessIfActive(treatment.getProcessInstanceId(), "Appointment completed");
+        deleteProcessIfActive(treatment.getPatientProcessInstanceId(), "Appointment completed");
+    }
+
+    private Task requireActiveTask(String processInstanceId, String taskDefinitionKey) {
+        Task task = findTask(processInstanceId, taskDefinitionKey);
+        if (task == null) {
+            throw new WorkflowConflictException("Expected active task " + taskDefinitionKey + " was not found");
+        }
+        return task;
+    }
+
+    private Task findTask(String processInstanceId, String taskDefinitionKey) {
+        if (processInstanceId == null) {
+            return null;
+        }
         return taskService.createTaskQuery()
                 .processInstanceId(processInstanceId)
+                .taskDefinitionKey(taskDefinitionKey)
                 .active()
                 .singleResult();
     }
 
+    private void deleteProcessIfActive(String processInstanceId, String reason) {
+        if (processInstanceId != null
+                && runtimeService.createProcessInstanceQuery().processInstanceId(processInstanceId).singleResult() != null) {
+            runtimeService.deleteProcessInstance(processInstanceId, reason);
+        }
+    }
 
+    private Time requireTime(Time time) {
+        if (time == null) {
+            throw new IllegalArgumentException("An appointment time is required");
+        }
+        return time;
+    }
+
+    private String formatDate(Date date) {
+        if (date == null) {
+            throw new IllegalArgumentException("An appointment date is required");
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate localDate = date instanceof java.sql.Date sqlDate
+                ? sqlDate.toLocalDate()
+                : date.toInstant().atZone(zone).toLocalDate();
+        return localDate.toString();
+    }
+
+    private String calculateAppointmentDuration(Date date, Time time) {
+        if (date == null || time == null) {
+            throw new IllegalArgumentException("An appointment date and time are required");
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate localDate = date instanceof java.sql.Date sqlDate
+                ? sqlDate.toLocalDate()
+                : date.toInstant().atZone(zone).toLocalDate();
+        ZonedDateTime appointment = LocalDateTime.of(localDate, time.toLocalTime()).atZone(zone);
+        Duration duration = Duration.between(ZonedDateTime.now(zone), appointment);
+        if (duration.isNegative() || duration.isZero()) {
+            throw new IllegalArgumentException("The appointment must be in the future");
+        }
+        return duration.toString();
+    }
 }
