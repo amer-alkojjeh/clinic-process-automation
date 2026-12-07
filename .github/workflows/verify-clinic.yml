@@ -88,9 +88,21 @@ jobs:
           . ./.env
           set +a
           for process_key in user_process dental_clinic_process lab_process; do
-            response=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "http://localhost:$SERVER_PORT/engine-rest/process-definition?key=$process_key")
-            printf '%s' "$response" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); assert any(item.get("key")==key for item in data), "BPMN process not deployed: "+key' "$process_key"
-            echo "Deployed BPMN process: $process_key"
+            deployed=false
+            for attempt in $(seq 1 60); do
+              response=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "http://localhost:$SERVER_PORT/engine-rest/process-definition?key=$process_key" 2>/dev/null || true)
+              if [ -n "$response" ] && printf '%s' "$response" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(item.get("key")==key for item in data) else 1)' "$process_key"; then
+                echo "Deployed BPMN process: $process_key"
+                deployed=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$deployed" != true ]; then
+              echo "BPMN process was not available after waiting: $process_key"
+              docker compose logs --no-color clinic-server
+              exit 1
+            fi
           done
 
       - name: Show service status
