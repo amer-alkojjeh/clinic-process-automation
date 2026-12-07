@@ -57,3 +57,6 @@ clinic:
     demo-base-price: ${CLINIC_DEMO_BASE_PRICE:30.00}
     demo-discount-rate: ${CLINIC_DEMO_DISCOUNT_RATE:0.10}
     demo-currency: ${CLINIC_DEMO_CURRENCY:USD}
+  notifications:
+    email:
+      enabled: false

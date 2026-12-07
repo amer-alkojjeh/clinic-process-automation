@@ -1,5 +1,7 @@
 package io.camunda.server.clinic.delegate;
 
+import io.camunda.server.clinic.dto.PatientNotification;
+import io.camunda.server.clinic.service.PatientNotificationService;
 import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.engine.delegate.JavaDelegate;
@@ -14,9 +16,11 @@ public class SendFeedbackForm implements JavaDelegate {
     private static final Logger LOGGER = LoggerFactory.getLogger(SendFeedbackForm.class);
 
     private final RuntimeService runtimeService;
+    private final PatientNotificationService notifications;
 
-    public SendFeedbackForm(RuntimeService runtimeService) {
+    public SendFeedbackForm(RuntimeService runtimeService, PatientNotificationService notifications) {
         this.runtimeService = runtimeService;
+        this.notifications = notifications;
     }
 
     @Override
@@ -37,6 +41,10 @@ public class SendFeedbackForm implements JavaDelegate {
 
         runtimeService.setVariable(patientProcessInstanceId, "feedbackRequested", true);
         runtimeService.setVariable(patientProcessInstanceId, "feedbackTreatmentId", treatmentId);
+        if (!(treatmentId instanceof Number number)) {
+            throw new IllegalStateException("Feedback notification requires numeric treatmentId");
+        }
+        notifications.recordForTreatment(number.longValue(), PatientNotification.Kind.FEEDBACK_AVAILABLE);
         LOGGER.info("Feedback is available after the patient workflow reaches its feedback task for treatment {}", treatmentId);
     }
 }

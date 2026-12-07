@@ -7,6 +7,7 @@ import io.camunda.server.clinic.service.ClinicAuditService;
 import io.camunda.server.clinic.dto.ClinicStaffAccount;
 import io.camunda.server.clinic.service.ProcessService;
 import io.camunda.server.clinic.service.ClinicInvoiceService;
+import io.camunda.server.clinic.service.PatientNotificationService;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.camunda.bpm.engine.task.Task;
@@ -26,15 +27,18 @@ public class UserController {
     private final PasswordService passwordService;
     private final ClinicAuditService auditService;
     private final ClinicInvoiceService invoiceService;
+    private final PatientNotificationService notificationService;
 
     public UserController(ProcessService processService, UserRepository userRepository,
                           PasswordService passwordService, ClinicAuditService auditService,
-                          ClinicInvoiceService invoiceService) {
+                          ClinicInvoiceService invoiceService,
+                          PatientNotificationService notificationService) {
         this.processService = processService;
         this.userRepository = userRepository;
         this.passwordService = passwordService;
         this.auditService = auditService;
         this.invoiceService = invoiceService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -119,6 +123,19 @@ public class UserController {
                 .map(ClinicInvoiceView::from)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/notifications")
+    public ResponseEntity<List<PatientNotificationView>> getNotifications(@RequestParam Long userId) {
+        return ResponseEntity.ok(notificationService.getForPatient(userId));
+    }
+
+    @Transactional
+    @PostMapping("/notifications/{notificationId}/read")
+    public ResponseEntity<Void> markNotificationRead(
+            @PathVariable Long notificationId, @RequestParam Long userId) {
+        notificationService.markRead(notificationId, userId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/treatments/{treatmentId}/feedback-availability")

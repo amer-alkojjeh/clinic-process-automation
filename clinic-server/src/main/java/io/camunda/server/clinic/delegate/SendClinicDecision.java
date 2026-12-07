@@ -1,5 +1,7 @@
 package io.camunda.server.clinic.delegate;
 
+import io.camunda.server.clinic.dto.PatientNotification;
+import io.camunda.server.clinic.service.PatientNotificationService;
 import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.engine.delegate.JavaDelegate;
@@ -12,9 +14,11 @@ import java.util.Map;
 public class SendClinicDecision implements JavaDelegate {
 
     private final RuntimeService runtimeService;
+    private final PatientNotificationService notifications;
 
-    public SendClinicDecision(RuntimeService runtimeService) {
+    public SendClinicDecision(RuntimeService runtimeService, PatientNotificationService notifications) {
         this.runtimeService = runtimeService;
+        this.notifications = notifications;
     }
 
     @Override
@@ -34,5 +38,12 @@ public class SendClinicDecision implements JavaDelegate {
                 .processInstanceId(patientProcessInstanceId)
                 .setVariables(variables)
                 .correlate();
+
+        Object rawTreatment = execution.getVariable("treatmentId");
+        if (!(rawTreatment instanceof Number number)) {
+            throw new IllegalStateException("Clinic decision notification requires treatmentId");
+        }
+        notifications.recordForTreatment(
+                number.longValue(), PatientNotification.Kind.CLINIC_DECISION_AVAILABLE);
     }
 }
