@@ -158,6 +158,9 @@ jobs:
           printf '%s' "$variables" | python3 -c 'import json,sys; expected=sys.argv[1]; items=json.load(sys.stdin); assert any(item.get("value")==expected for item in items), "orderId was not propagated to the laboratory process"' "$order_id"
           echo "Kafka message started and completed the laboratory process with the expected orderId."
 
+      - name: Rehearse baselining a populated PostgreSQL schema
+        run: bash scripts/verify-populated-schema-baseline.sh
+
       - name: Show service status
         if: always()
         run: docker compose ps
