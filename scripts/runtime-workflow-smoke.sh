@@ -402,7 +402,9 @@ assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
 assert_clinic_audit_event "CLINIC_REQUEST_REVIEWED" "TREATMENT" "$TREATMENT_ID" "$CLINIC_AUDIT_ACTOR_ID"
 assert_clinic_audit_event "CLINIC_APPOINTMENT_CONFIRMED" "TREATMENT" "$TREATMENT_ID" "$CLINIC_AUDIT_ACTOR_ID"
-echo "Confirmed appointment acceptance correlated and staff decisions were audited."
+decision_notice=$(curl --fail --silent --show-error "$base_url/client/notifications?userId=$USER_ID")
+printf '%s' "$decision_notice" | python3 -c 'import json,sys; v=json.load(sys.stdin); t=int(sys.argv[1]); assert sum(x["kind"]=="CLINIC_DECISION_AVAILABLE" and x["treatmentId"]==t and x["readAt"] is None for x in v)==1' "$TREATMENT_ID"
+echo "Confirmed appointment acceptance correlated, audited, and patient-notified."
 
 # Scenario 2: clinic proposes an alteration and the patient accepts it.
 create_request "alteration-accepted"
@@ -543,7 +545,23 @@ printf '%s' "$patient_checkout_page" | grep -Fq "No payment has been processed"
 patient_checkout_history=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/dashboard")
 printf '%s' "$patient_checkout_history" | grep -Fq "/treatments/$TREATMENT_ID/invoice"
 
-echo "Feedback persisted once; checkout draft saved once, patient-owned and rendered in portal."
+notice_json=$(curl --fail --silent --show-error "$base_url/client/notifications?userId=$USER_ID")
+notice_id=$(printf '%s' "$notice_json" | python3 -c 'import json,sys; v=json.load(sys.stdin); t=int(sys.argv[1]); hits=[x for x in v if x["kind"]=="FEEDBACK_AVAILABLE" and x["treatmentId"]==t]; assert len(hits)==1 and hits[0]["readAt"] is None; print(hits[0]["id"])' "$TREATMENT_ID")
+other_owner_notice=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --data "" "$base_url/client/notifications/$notice_id/read?userId=999999")
+test "$other_owner_notice" = "404"
+notice_page=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/notifications")
+printf '%s' "$notice_page" | grep -Fq "Feedback is now available"
+printf '%s' "$notice_page" | grep -Fq "Mark as read"
+notice_csrf=$(printf '%s' "$notice_page" | csrf_token_from_html)
+notice_read_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -b "$patient_cookie_jar" -c "$patient_cookie_jar" \
+  --data-urlencode "_csrf=$notice_csrf" "$client_url/notifications/$notice_id/read")
+test "$notice_read_status" = "302"
+notice_read_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT COUNT(*) FROM patient_notifications WHERE id=$notice_id AND read_at IS NOT NULL AND patient_id=$USER_ID AND email_status='NOT_REQUESTED';" | tr -d '[:space:]')
+test "$notice_read_count" = "1"
+echo "Feedback, checkout, patient notification, read tracking and portal ownership verified."
 
 # Assert durable order handling from the special-treatment BPMN path.
 lab_completed=false
