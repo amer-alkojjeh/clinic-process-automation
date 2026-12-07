@@ -133,7 +133,15 @@ jobs:
           curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment"
           clinic_instances=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/process-instance?processDefinitionKey=dental_clinic_process")
           printf '%s' "$clinic_instances" | python3 -c 'import json,sys; instances=json.load(sys.stdin); assert len(instances)>0, "dental_clinic_process instance was not created"'
-          echo "Clinic process instance was created."
+          clinic_process_id=$(printf '%s' "$clinic_instances" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+          clinic_tasks=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$clinic_process_id")
+          printf '%s' "$clinic_tasks" | python3 -c 'import json,sys; tasks=json.load(sys.stdin); assert any(task.get("taskDefinitionKey")=="Task_0lz8l9v" for task in tasks), "clinic process did not reach treatment confirmation"'
+          echo "Clinic process reached the treatment confirmation user task."
+
+          patient_tasks_after=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/task?processInstanceId=$process_id")
+          if printf '%s' "$patient_tasks_after" | python3 -c 'import json,sys; sys.exit(0 if any(task.get("taskDefinitionKey")=="treatment_request" for task in json.load(sys.stdin)) else 1)'; then
+            echo "::warning::The patient process remains at treatment_request after the separate clinic process was started; application-level correlation/completion is not implemented."
+          fi
 
       - name: Exercise Kafka-to-laboratory process correlation
         run: |
@@ -147,21 +155,24 @@ jobs:
           docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
           printf '{"orderId":"%s","productId":"123"}\n' "$order_id" | docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
 
-          correlated=false
+          completed=false
           for attempt in $(seq 1 60); do
-            history=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/process-instance?processDefinitionKey=lab_process" 2>/dev/null || true)
+            history=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/process-instance?processDefinitionKey=lab_process&finished=true" 2>/dev/null || true)
             if [ -n "$history" ] && printf '%s' "$history" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))>0 else 1)'; then
-              echo "Laboratory process was started from the Kafka message."
-              correlated=true
+              completed=true
               break
             fi
             sleep 2
           done
-          if [ "$correlated" != true ]; then
-            echo "Kafka message did not start a laboratory process."
+          if [ "$completed" != true ]; then
+            echo "Kafka message did not result in a completed laboratory process."
             docker compose logs --no-color clinic-server kafka
             exit 1
           fi
+
+          variables=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
+          printf '%s' "$variables" | python3 -c 'import json,sys; expected=sys.argv[1]; items=json.load(sys.stdin); assert any(item.get("value")==expected for item in items), "orderId was not propagated to the laboratory process"' "$order_id"
+          echo "Kafka message started and completed the laboratory process with the expected orderId."
 
       - name: Show service status
         if: always()
