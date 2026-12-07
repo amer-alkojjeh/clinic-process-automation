@@ -52,6 +52,23 @@ class LabOrderPublisherTest {
     }
 
     @Test
+    void interruptedPublisherPreservesInterruptAndDoesNotAcknowledge() {
+        when(kafka.send(anyString(), anyString(), anyString()))
+                .thenReturn(new CompletableFuture<>());
+
+        try {
+            Thread.currentThread().interrupt();
+            publisher.publishQueuedOrders();
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "The scheduler must preserve an interruption for shutdown");
+            verify(workflow, never()).acknowledgePublished(anyString());
+        } finally {
+            // Clear interrupt so it cannot affect another JUnit test.
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     void failedKafkaAcknowledgementDoesNotMarkOrderAsPublished() {
         when(kafka.send(anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("Kafka unavailable")));
