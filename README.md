@@ -12,7 +12,7 @@ The repository currently provides a Docker Compose development environment. The 
 | Clinic staff application | Staff sign-in, treatment queue, request review, confirmation, and alternative appointment proposal |
 | Workflow engine | Camunda 7.23 with three executable BPMN processes |
 | Patient–clinic integration | Message-based correlation between patient and clinic process instances |
-| Persistence | PostgreSQL |
+| Persistence | PostgreSQL; Flyway-managed application tables; separate Camunda schema updates |
 | Laboratory integration | Kafka order event starts the laboratory BPMN process |
 | Patient feedback | Rating and optional comments are persisted; the patient feedback task is completed |
 | Local orchestration | Docker Compose |
@@ -100,6 +100,12 @@ cp .env.example .env
 ~~~
 
 Edit .env before starting the services. In particular, change the local database, Camunda, bootstrap clinic administrator, and CLINIC_INTERNAL_TOKEN credentials. The bootstrap username/password are used only to create the first administrator; subsequent staff accounts are managed in the clinic administration interface. Keep `SESSION_COOKIE_SECURE=false` for local HTTP; set it to `true` when serving the application exclusively over HTTPS.
+
+Database schema management:
+- Application tables (`users`, `treatment`, `clinic_staff_accounts`, `patient_feedback`, and the audit log) are owned by versioned Flyway migrations. Hibernate validates mappings instead of modifying tables.
+- Camunda 7 manages its separate workflow-engine tables through its own schema updater, even though the same PostgreSQL database is used.
+- **Existing persistent databases:** stop the application, back up PostgreSQL, inspect the existing schema, then set `CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true` for exactly the first migration startup. Flyway will baseline an existing nonempty schema at version 0 and apply migrations. Restore this setting to `false` once the schema history table exists. Application-table migrations use `CREATE TABLE IF NOT EXISTS` to preserve existing tables; mismatched column types fail at Hibernate validation rather than being silently rewritten.
+- Never use `docker compose down --volumes` on a database containing records you intend to retain.
 
 Start the application:
 

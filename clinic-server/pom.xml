@@ -24,6 +24,11 @@
 	</properties>
 
 	<dependencies>
+        <!-- Application-owned PostgreSQL schema migrations. Camunda manages its own engine tables. -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
