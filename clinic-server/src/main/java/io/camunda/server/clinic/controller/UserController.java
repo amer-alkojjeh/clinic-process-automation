@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/client")
 public class UserController {
@@ -79,6 +81,16 @@ public class UserController {
         treatment.setStatus(Treatment.AppointmentStatus.ACTIVE);
         Treatment saved = processService.startTreatmentWorkflow(treatment, user);
         return ResponseEntity.ok(new ApiResponse<>("Treatment request submitted", saved.getProcessInstanceId(), saved));
+    }
+
+    @GetMapping("/clinic/treatments")
+    public ResponseEntity<List<ClinicTreatmentView>> getClinicQueue() {
+        return ResponseEntity.ok(processService.getClinicQueue());
+    }
+
+    @GetMapping("/clinic/treatments/{treatmentId}")
+    public ResponseEntity<ClinicTreatmentView> getClinicTreatment(@PathVariable Long treatmentId) {
+        return ResponseEntity.ok(processService.getClinicTreatmentView(treatmentId));
     }
 
     @GetMapping("/treatments/{treatmentId}")

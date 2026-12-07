@@ -21,6 +21,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -210,6 +211,61 @@ public class ProcessService {
                 ? Treatment.AppointmentStatus.CONFIRMED
                 : Treatment.AppointmentStatus.CANCELED);
         return treatmentRepository.save(treatment);
+    }
+
+    public List<ClinicTreatmentView> getClinicQueue() {
+        List<Treatment> queue = treatmentRepository.findByStatusInOrderByDateAscTimeAsc(List.of(
+                Treatment.AppointmentStatus.ACTIVE,
+                Treatment.AppointmentStatus.AWAITING_CLINIC_DECISION
+        ));
+        return queue.stream().map(this::toClinicTreatmentView).toList();
+    }
+
+    public ClinicTreatmentView getClinicTreatmentView(Long treatmentId) {
+        return toClinicTreatmentView(getTreatment(treatmentId));
+    }
+
+    private ClinicTreatmentView toClinicTreatmentView(Treatment treatment) {
+        User patient = userRepository.findById(treatment.getUserId()).orElse(null);
+        String patientName = patient == null || patient.getUserName() == null
+                ? (patient == null ? "Unknown patient" : patient.getEmail())
+                : patient.getUserName();
+
+        return new ClinicTreatmentView(
+                treatment.getId(),
+                treatment.getUserId(),
+                patientName,
+                patient == null ? null : patient.getEmail(),
+                treatment.getType(),
+                formatDateOrNull(treatment.getDate()),
+                treatment.getTime() == null ? null : treatment.getTime().toString(),
+                treatment.getNotes(),
+                treatment.getStatus() == null ? null : treatment.getStatus().name(),
+                clinicDecisionMode(treatment),
+                formatDateOrNull(treatment.getProposedDate()),
+                treatment.getProposedTime() == null ? null : treatment.getProposedTime().toString(),
+                treatment.getClinicComments()
+        );
+    }
+
+    private String clinicDecisionMode(Treatment treatment) {
+        if (treatment.getStatus() == Treatment.AppointmentStatus.ACTIVE) {
+            return "REVIEW";
+        }
+        if (treatment.getStatus() != Treatment.AppointmentStatus.AWAITING_CLINIC_DECISION) {
+            return "NONE";
+        }
+        if (findTask(treatment.getProcessInstanceId(), CLINIC_CONFIRMATION_TASK) != null) {
+            return "CONFIRM";
+        }
+        if (findTask(treatment.getProcessInstanceId(), CLINIC_ALTERATION_TASK) != null) {
+            return "ALTER";
+        }
+        return "UNKNOWN";
+    }
+
+    private String formatDateOrNull(Date date) {
+        return date == null ? null : formatDate(date);
     }
 
     public Treatment getTreatment(Long treatmentId) {
