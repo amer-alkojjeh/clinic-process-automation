@@ -365,7 +365,7 @@ public class UserController {
 
         model.addAttribute("clinicAdmin", isClinicAdmin(session));
         model.addAttribute("clinicStaffName", session.getAttribute("clinicStaffDisplayName"));
-        return userService.getClinicQueue()
+        return userService.getClinicQueue(clinicActorId(session))
                 .map(response -> {
                     model.addAttribute("treatments", response.getBody());
                     return "clinic-dashboard";
@@ -457,7 +457,7 @@ public class UserController {
             return Mono.just("redirect:/clinic/login");
         }
 
-        return userService.getClinicTreatment(treatmentId)
+        return userService.getClinicTreatment(treatmentId, clinicActorId(session))
                 .map(response -> {
                     ClinicTreatmentView treatment = response.getBody();
                     if (treatment == null) {

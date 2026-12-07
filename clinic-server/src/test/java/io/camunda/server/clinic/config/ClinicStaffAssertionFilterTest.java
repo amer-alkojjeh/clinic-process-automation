@@ -61,6 +61,23 @@ class ClinicStaffAssertionFilterTest {
     }
 
     @Test
+    void clinicReadEndpointsRejectMissingProofAndAcceptSignedStaff() throws Exception {
+        String timestamp = Long.toString(Instant.now().getEpochSecond());
+        for (String path : new String[]{"/client/clinic/treatments",
+                "/client/clinic/treatments/42"}) {
+            MockHttpServletRequest unsigned = new MockHttpServletRequest("GET", path);
+            unsigned.addHeader(ClinicStaffAssertionFilter.STAFF_ID_HEADER, "7");
+            assertRejected(unsigned);
+
+            MockHttpServletRequest signed = signed("GET", path, "7", timestamp);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            FilterChain chain = mock(FilterChain.class);
+            filter.doFilter(signed, response, chain);
+            verify(chain).doFilter(signed, response);
+        }
+    }
+
+    @Test
     void rejectsTamperedActorMethodAndPath() throws Exception {
         String stamp = Long.toString(Instant.now().getEpochSecond());
         MockHttpServletRequest actor = signed("GET", "/client/clinic/staff", "1", stamp);

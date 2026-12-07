@@ -97,12 +97,17 @@ public class UserController {
     }
 
     @GetMapping("/clinic/treatments")
-    public ResponseEntity<List<ClinicTreatmentView>> getClinicQueue() {
+    public ResponseEntity<List<ClinicTreatmentView>> getClinicQueue(
+            @RequestHeader("X-Clinic-Staff-Id") Long actorId) {
+        auditService.requireActiveStaff(actorId);
         return ResponseEntity.ok(processService.getClinicQueue());
     }
 
     @GetMapping("/clinic/treatments/{treatmentId}")
-    public ResponseEntity<ClinicTreatmentView> getClinicTreatment(@PathVariable Long treatmentId) {
+    public ResponseEntity<ClinicTreatmentView> getClinicTreatment(
+            @PathVariable Long treatmentId,
+            @RequestHeader("X-Clinic-Staff-Id") Long actorId) {
+        auditService.requireActiveStaff(actorId);
         return ResponseEntity.ok(processService.getClinicTreatmentView(treatmentId));
     }
 

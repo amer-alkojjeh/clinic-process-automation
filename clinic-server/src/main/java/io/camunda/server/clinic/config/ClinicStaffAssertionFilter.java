@@ -41,6 +41,8 @@ public class ClinicStaffAssertionFilter extends OncePerRequestFilter {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         if (path.equals("/client/clinic/staff/authenticate")) return true;
         if (path.equals("/client/clinic/staff") || path.startsWith("/client/clinic/staff/")) return false;
+        if (path.equals("/client/clinic/treatments")
+                || path.startsWith("/client/clinic/treatments/")) return false;
         return !path.matches("/client/treatments/[0-9]+/(clinic-review|clinic-decision)");
     }
 

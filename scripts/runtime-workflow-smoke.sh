@@ -125,7 +125,14 @@ spoofed_actor_status=$(command curl --silent --output /dev/null --write-out '%{h
   -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" \
   -H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID" "$base_url/client/clinic/staff")
 test "$spoofed_actor_status" = "403"
-echo "Unsigned staff ID headers cannot impersonate a clinic administrator."
+# Clinic patient-data reads must also require proof of an authenticated staff actor.
+for protected_path in /client/clinic/treatments /client/clinic/treatments/42; do
+  unsigned_read_status=$(command curl --silent --output /dev/null --write-out '%{http_code}' \
+    -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" \
+    -H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID" "$base_url$protected_path")
+  test "$unsigned_read_status" = "403"
+done
+echo "Unsigned staff identities cannot read clinic queue or treatment details."
 
 assert_clinic_audit_event() {
   local expected_action="$1"

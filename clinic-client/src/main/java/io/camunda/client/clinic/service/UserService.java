@@ -88,14 +88,16 @@ public class UserService {
                 .toEntity(new ParameterizedTypeReference<ApiResponse<Treatment>>() {});
     }
 
-    public Mono<ResponseEntity<List<ClinicTreatmentView>>> getClinicQueue() {
+    public Mono<ResponseEntity<List<ClinicTreatmentView>>> getClinicQueue(Long actorId) {
         return webClient.get().uri("/client/clinic/treatments")
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .retrieve()
                 .toEntity(new ParameterizedTypeReference<List<ClinicTreatmentView>>() {});
     }
 
-    public Mono<ResponseEntity<ClinicTreatmentView>> getClinicTreatment(Long treatmentId) {
+    public Mono<ResponseEntity<ClinicTreatmentView>> getClinicTreatment(Long treatmentId, Long actorId) {
         return webClient.get().uri("/client/clinic/treatments/{treatmentId}", treatmentId)
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .retrieve()
                 .toEntity(ClinicTreatmentView.class);
     }
