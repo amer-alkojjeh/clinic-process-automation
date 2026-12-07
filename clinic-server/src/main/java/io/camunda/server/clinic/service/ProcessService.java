@@ -126,6 +126,7 @@ public class ProcessService {
         if (confirmed) {
             decisionDate = formatDate(treatment.getDate());
             decisionTime = requireTime(treatment.getTime()).toString();
+            calculateAppointmentDuration(treatment.getDate(), treatment.getTime());
             treatment.setProposedDate(null);
             treatment.setProposedTime(null);
         } else {
@@ -187,8 +188,11 @@ public class ProcessService {
             treatment.setTime(treatment.getProposedTime());
             treatment.setProposedDate(null);
             treatment.setProposedTime(null);
+        }
+
+        if (accepted) {
             variables.put("requestedDate", formatDate(treatment.getDate()));
-            variables.put("requestedTime", treatment.getTime().toString());
+            variables.put("requestedTime", requireTime(treatment.getTime()).toString());
             variables.put("duration", calculateAppointmentDuration(treatment.getDate(), treatment.getTime()));
         }
 

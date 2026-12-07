@@ -43,6 +43,14 @@ assert_patient_ownership() {
   assert_treatment_status "AWAITING_PATIENT_RESPONSE"
 }
 
+get_runtime_variable() {
+  local process_id="$1"
+  local variable_name="$2"
+  local variables
+  variables=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/variable-instance?processInstanceId=$process_id&variableName=$variable_name")
+  printf '%s' "$variables" | python3 -c 'import json,sys; values=json.load(sys.stdin); assert values, "Missing runtime variable: "+sys.argv[1]; print(values[0]["value"])' "$variable_name"
+}
+
 assert_runtime_variable() {
   local process_id="$1"
   local variable_name="$2"
@@ -113,9 +121,13 @@ assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
 post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI clinic confirmation"}'
 assert_treatment_status "AWAITING_PATIENT_RESPONSE"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "confirmation" true
+initial_duration=$(get_runtime_variable "$PATIENT_PROCESS_ID" "duration")
+sleep 2
 assert_patient_ownership
 post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
 assert_treatment_status "CONFIRMED"
+updated_duration=$(get_runtime_variable "$PATIENT_PROCESS_ID" "duration")
+test "$updated_duration" != "$initial_duration"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
 echo "Confirmed appointment acceptance correlated in both processes."
