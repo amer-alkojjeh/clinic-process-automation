@@ -20,7 +20,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest
+@WebMvcTest(properties = {
+        "CLIENT_PORT=0",
+        "SERVER_BASE_URL=http://localhost:8081",
+        "CLINIC_INTERNAL_TOKEN=test-internal-token",
+        "CLINIC_STAFF_USERNAME=clinic",
+        "CLINIC_STAFF_PASSWORD=staff-secret"
+})
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
