@@ -1,0 +1,64 @@
+package io.camunda.server.clinic.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.server.clinic.dto.LabOrder;
+import io.camunda.server.clinic.repository.LabOrderRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.kafka.core.KafkaTemplate;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+class LabOrderPublisherTest {
+    private LabOrderRepository repository;
+    private LabOrderService workflow;
+    private KafkaTemplate<String, String> kafka;
+    private LabOrderPublisher publisher;
+    private LabOrder order;
+
+    @SuppressWarnings("unchecked")
+    @BeforeEach
+    void setUp() {
+        repository = mock(LabOrderRepository.class);
+        workflow = mock(LabOrderService.class);
+        kafka = mock(KafkaTemplate.class);
+        publisher = new LabOrderPublisher(repository, workflow, kafka, new ObjectMapper());
+        order = new LabOrder();
+        order.setOrderId("550e8400-e29b-41d4-a716-446655440000");
+        order.setTreatmentId(42L);
+        order.setTreatmentType("Teeth Whitening");
+        order.setStatus(LabOrder.Status.QUEUED);
+        when(repository.findTop20ByStatusOrderByCreatedAtAsc(LabOrder.Status.QUEUED))
+                .thenReturn(List.of(order));
+    }
+
+    @Test
+    void publishesPersistedOrderDescriptionWithoutInventedProductId() {
+        when(kafka.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        publisher.publishQueuedOrders();
+
+        var payload = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(kafka).send(eq("order-topic"), eq(order.getOrderId()), payload.capture());
+        assertTrue(payload.getValue().contains("\"treatmentType\":\"Teeth Whitening\""));
+        assertTrue(!payload.getValue().contains("\"productId\""));
+        verify(workflow).acknowledgePublished(order.getOrderId());
+    }
+
+    @Test
+    void failedKafkaAcknowledgementDoesNotMarkOrderAsPublished() {
+        when(kafka.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("Kafka unavailable")));
+
+        publisher.publishQueuedOrders();
+
+        verify(workflow, never()).acknowledgePublished(anyString());
+        verify(repository).findTop20ByStatusOrderByCreatedAtAsc(LabOrder.Status.QUEUED);
+    }
+}
