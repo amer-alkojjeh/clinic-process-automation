@@ -65,10 +65,12 @@ login_web_user() {
 
 unauthenticated_clinic_redirect=$(curl --silent --output /dev/null --write-out '%{redirect_url}' "$client_url/clinic/dashboard")
 test "$unauthenticated_clinic_redirect" = "$client_url/clinic/login"
+echo "Anonymous clinic-route redirect verified."
 
 cookie_headers=$(curl --silent --show-error --dump-header - --output /dev/null "$client_url/login")
 printf '%s' "$cookie_headers" | grep -Eiq 'Set-Cookie: JSESSIONID=.*HttpOnly'
 printf '%s' "$cookie_headers" | grep -Eiq 'Set-Cookie: JSESSIONID=.*SameSite=Lax'
+echo "Session cookie attributes verified."
 
 missing_csrf_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   --data-urlencode "username=invalid@example.invalid" \
@@ -81,10 +83,13 @@ missing_csrf_registration_status=$(curl --silent --output /dev/null --write-out 
   --data-urlencode "password=invalid" \
   "$client_url/registerUser")
 test "$missing_csrf_registration_status" = "403"
+echo "Anonymous patient POST requests are CSRF-protected."
 
 login_web_user "$client_url/clinic/login" "$clinic_cookie_jar" "$CLINIC_STAFF_USERNAME" "$CLINIC_STAFF_PASSWORD"
+echo "Bootstrap administrator login verified."
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
+echo "Clinic dashboard and CSRF token loaded."
 
 clinic_role_patient_page_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -b "$clinic_cookie_jar" "$client_url/dashboard")
@@ -99,10 +104,12 @@ missing_csrf_clinic_login_status=$(curl --silent --output /dev/null --write-out 
   --data-urlencode "password=$CLINIC_STAFF_PASSWORD" \
   "$client_url/clinic/login")
 test "$missing_csrf_clinic_login_status" = "403"
+echo "Clinic role isolation and login CSRF checks passed."
 
 clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
 printf '%s' "$clinic_admin_page" | grep -Fq "Create a staff account"
 CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
+echo "Bootstrap administrator can access staff administration."
 
 CI_STAFF_USERNAME="ci-staff-$(date +%s)-$RANDOM"
 CI_STAFF_PASSWORD="ci-staff-password-123"
@@ -114,11 +121,13 @@ staff_create_status=$(curl --silent --output /dev/null --write-out '%{http_code}
   --data-urlencode "password=$CI_STAFF_PASSWORD" \
   "$client_url/clinic/admin/staff")
 test "$staff_create_status" = "302"
+echo "New clinic staff account creation submitted."
 
 clinic_staff_json=$(curl --fail --silent --show-error "$base_url/client/clinic/staff")
 printf '%s' "$clinic_staff_json" | python3 -c 'import json,sys; items=json.load(sys.stdin); assert not any("password" in item or "passwordHash" in item for item in items), "Staff list exposed credentials"; print(next(item["id"] for item in items if item["username"]==sys.argv[1]))' "$CI_STAFF_USERNAME" > /tmp/clinic-ci-staff-id
 CI_STAFF_ID=$(cat /tmp/clinic-ci-staff-id)
 test -n "$CI_STAFF_ID"
+echo "New staff account persisted in PostgreSQL."
 
 clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
 printf '%s' "$clinic_admin_page" | grep -Fq "$CI_STAFF_USERNAME"
