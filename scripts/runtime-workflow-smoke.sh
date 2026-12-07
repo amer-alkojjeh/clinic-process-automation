@@ -8,7 +8,12 @@ set +a
 # Every normal client API request uses the internal token; use "command curl"
 # explicitly when verifying that an unauthenticated direct API request is rejected.
 curl() {
-  command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$@"
+  if [ -n "${CLINIC_AUDIT_ACTOR_ID:-}" ]; then
+    command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" \
+      -H "X-Clinic-Staff-Id: $CLINIC_AUDIT_ACTOR_ID" "$@"
+  else
+    command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$@"
+  fi
 }
 
 base_url="http://localhost:$SERVER_PORT"
@@ -90,6 +95,31 @@ echo "Anonymous patient POST requests are CSRF-protected."
 
 login_web_user "$client_url/clinic/login" "$clinic_cookie_jar" "$CLINIC_STAFF_USERNAME" "$CLINIC_STAFF_PASSWORD"
 echo "Bootstrap administrator login verified."
+
+CLINIC_AUDIT_ACTOR_ID=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT id FROM clinic_staff_accounts WHERE username = lower('$CLINIC_STAFF_USERNAME');" | tr -d '[:space:]')
+test -n "$CLINIC_AUDIT_ACTOR_ID"
+
+# Direct business API calls without a staff actor must not modify clinic data.
+missing_actor_status=$(command curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$base_url/client/clinic/staff")
+test "$missing_actor_status" = "400"
+
+assert_clinic_audit_event() {
+  local expected_action="$1"
+  local target_type="$2"
+  local target_id="$3"
+  local expected_actor="$4"
+  local count
+  count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -tAc "SELECT count(*) FROM clinic_audit_events WHERE action='$expected_action' AND target_type='$target_type' AND target_id=$target_id AND actor_staff_id=$expected_actor AND outcome='SUCCESS';" | tr -d '[:space:]')
+  test "$count" = "1" || { echo "Expected one audit event $expected_action for $target_type $target_id, got $count"; exit 1; }
+}
+
+applied_migrations=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2') AND success=true;" | tr -d '[:space:]')
+test "$applied_migrations" = "2"
+echo "Versioned Flyway migrations and actor enforcement verified."
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
 echo "Clinic dashboard and CSRF token loaded."
@@ -130,7 +160,8 @@ clinic_staff_json=$(curl --fail --silent --show-error "$base_url/client/clinic/s
 printf '%s' "$clinic_staff_json" | python3 -c 'import json,sys; items=json.load(sys.stdin); assert not any("password" in item or "passwordHash" in item for item in items), "Staff list exposed credentials"; print(next(item["id"] for item in items if item["username"]==sys.argv[1]))' "$CI_STAFF_USERNAME" > /tmp/clinic-ci-staff-id
 CI_STAFF_ID=$(cat /tmp/clinic-ci-staff-id)
 test -n "$CI_STAFF_ID"
-echo "New staff account persisted in PostgreSQL."
+assert_clinic_audit_event "STAFF_ACCOUNT_CREATED" "CLINIC_STAFF" "$CI_STAFF_ID" "$CLINIC_AUDIT_ACTOR_ID"
+echo "New staff account persisted in PostgreSQL with an attributed audit event."
 
 staff_auth_payload=$(printf '{"username":"%s","password":"%s"}' "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD")
 staff_auth_response=$(curl --silent --show-error -H "Content-Type: application/json" --data "$staff_auth_payload" \
@@ -160,6 +191,7 @@ disable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code
   "$client_url/clinic/admin/staff/$CI_STAFF_ID/enabled")
 echo "Staff account disable endpoint returned HTTP $disable_staff_status."
 test "$disable_staff_status" = "302"
+assert_clinic_audit_event "STAFF_ACCOUNT_DISABLED" "CLINIC_STAFF" "$CI_STAFF_ID" "$CLINIC_AUDIT_ACTOR_ID"
 
 existing_staff_redirect=$(curl --silent --output /dev/null --write-out '%{redirect_url}' \
   -b "$staff_cookie_jar" "$client_url/clinic/dashboard")
@@ -192,6 +224,7 @@ enable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code}
   --data-urlencode "enabled=true" \
   "$client_url/clinic/admin/staff/$CI_STAFF_ID/enabled")
 test "$enable_staff_status" = "302"
+assert_clinic_audit_event "STAFF_ACCOUNT_ENABLED" "CLINIC_STAFF" "$CI_STAFF_ID" "$CLINIC_AUDIT_ACTOR_ID"
 login_web_user "$client_url/clinic/login" "$disabled_staff_cookie_jar" "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD"
 echo "Bootstrap admin, individual staff accounts, role restrictions and account enable/disable are verified."
 
@@ -366,7 +399,9 @@ updated_duration=$(get_runtime_variable "$PATIENT_PROCESS_ID" "duration")
 test "$updated_duration" != "$initial_duration"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
-echo "Confirmed appointment acceptance correlated in both processes."
+assert_clinic_audit_event "CLINIC_REQUEST_REVIEWED" "TREATMENT" "$TREATMENT_ID" "$CLINIC_AUDIT_ACTOR_ID"
+assert_clinic_audit_event "CLINIC_APPOINTMENT_CONFIRMED" "TREATMENT" "$TREATMENT_ID" "$CLINIC_AUDIT_ACTOR_ID"
+echo "Confirmed appointment acceptance correlated and staff decisions were audited."
 
 # Scenario 2: clinic proposes an alteration and the patient accepts it.
 create_request "alteration-accepted"
@@ -393,7 +428,8 @@ post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER
 assert_treatment_status "CONFIRMED"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "accept" true
 assert_runtime_variable "$CLINIC_PROCESS_ID" "decline" false
-echo "Alteration acceptance correlated in both processes."
+assert_clinic_audit_event "CLINIC_ALTERNATIVE_PROPOSED" "TREATMENT" "$TREATMENT_ID" "$CLINIC_AUDIT_ACTOR_ID"
+echo "Alteration acceptance correlated in both processes with an attributed clinic audit event."
 
 # Scenario 3: clinic proposes an alteration and the patient declines it.
 create_request "alteration-declined"
