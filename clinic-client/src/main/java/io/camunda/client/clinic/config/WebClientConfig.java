@@ -17,12 +17,13 @@ public class WebClientConfig {
     private String internalToken;
 
     @Bean
-    public WebClient webClient() {
+    public WebClient webClient(ClinicStaffRequestSigningFilter staffSigningFilter) {
         return WebClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader("X-Clinic-Internal-Token", internalToken)
+                .filter(staffSigningFilter)
                 .build();
     }
 }
