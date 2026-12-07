@@ -54,7 +54,7 @@ public class UserController {
         User user = (User) session.getAttribute("user");
         if (user == null) {
             model.addAttribute("error", "User not found. Please log in.");
-            return Mono.just("redirect:/index");
+            return Mono.just("redirect:/login");
         }
         Long userId = user.getId();
         model.addAttribute("userId", userId);
@@ -108,7 +108,7 @@ public class UserController {
                 .flatMap(response -> {
                     if (response.getStatusCode() != HttpStatus.OK || response.getBody() == null) {
                         model.addAttribute("error", "Login failed: User not authenticated");
-                        return Mono.just("redirect:/index");
+                        return Mono.just("redirect:/login");
                     }
 
                     ApiResponse<User> apiResponse = response.getBody();
@@ -122,7 +122,7 @@ public class UserController {
                 })
                 .onErrorResume(ex -> {
                     model.addAttribute("message", "Login service unavailable. Please try again later.");
-                    return Mono.just("redirect:/index");
+                    return Mono.just("redirect:/login");
                 });
     }
 
@@ -138,7 +138,7 @@ public class UserController {
         User user = (User) session.getAttribute("user");
         if (user == null) {
             model.addAttribute("message", "User not found. Please log in.");
-            return Mono.just("redirect:/index");
+            return Mono.just("redirect:/login");
         }
 
         Long userId = user.getId();

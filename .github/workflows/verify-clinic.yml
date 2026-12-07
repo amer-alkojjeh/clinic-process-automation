@@ -1,0 +1,36 @@
+name: Verify clinic modules
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: clinic-server/pom.xml
+      - name: Test clinic-server
+        run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml test
+
+  client-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: clinic-client/pom.xml
+      - name: Test clinic-client
+        run: mvn --batch-mode --no-transfer-progress -f clinic-client/pom.xml test

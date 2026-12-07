@@ -128,7 +128,7 @@
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${accept==true}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="SequenceFlow_0hm083p" name="not accept" sourceRef="ExclusiveGateway_1hsmimy" targetRef="Task_0xhqmfi">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${accept==true}</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${accept!=true}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="SequenceFlow_1ry3gjs" sourceRef="Task_0xhqmfi" targetRef="ExclusiveGateway_0x7dbx9" />
     <bpmn:sequenceFlow id="SequenceFlow_038xvst" name="log out" sourceRef="ExclusiveGateway_0x7dbx9" targetRef="EndEvent_08xqtey">
