@@ -30,56 +30,17 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 				<form class="login100-form validate-form">
-
-					<style>
-						.request-info {
-							display: flex;
-							flex-wrap: wrap;
-							gap: 20px; /* Space between name and value */
-							margin-bottom: 10px;
-						}
-
-						.request-info div {
-							display: inline-flex;
-							align-items: center;
-						}
-
-						.request-info strong {
-							margin-right: 10px; /* Space between label and value */
-						}
-					</style>
-					<p>Your appointment was sent successfully!</p><br>
-					<p>We will review your request and contact you by mail.</p><br>
-					<div class="request-info">
-						<div><strong>Request information</strong></div>
-					</div>
-
-					<!-- Request Information Section -->
-					<div class="request-info">
-						<div>Name:</div>
-						<div><span th:text="${userName}"></span></div>
-					</div>
-
-					<div class="request-info">
-						<div>Date:</div>
-						<div><span th:text="${date}"></span></div>
-					</div>
-
-					<div class="request-info">
-						<div>Time:</div>
-						<div><span th:text="${time}"></span></div>
-					</div>
-
-					<div class="request-info">
-						<div>Treatment:</div>
-						<div><span th:text="${type}"></span></div>
-					</div>
-
-					<div class="request-info">
-						<div>Notes:</div>
-						<div><span th:text="${notes}"></span></div>
-					</div>
-				</form>
+                    <p th:text="${statusMessage}">Your treatment request has been submitted.</p><br>
+                    <div class="request-info"><div><strong>Request information</strong></div></div>
+                    <div class="request-info"><div>Name:</div><div><span th:text="${userName}"></span></div></div>
+                    <div class="request-info"><div>Date:</div><div><span th:text="${date}"></span></div></div>
+                    <div class="request-info"><div>Time:</div><div><span th:text="${time}"></span></div></div>
+                    <div class="request-info"><div>Treatment:</div><div><span th:text="${type}"></span></div></div>
+                    <div class="request-info"><div>Notes:</div><div><span th:text="${notes}"></span></div></div>
+                    <div class="container-login100-form-btn">
+                        <a class="login100-form-btn" th:href="@{/treatmentStatus}">Check request status</a>
+                    </div>
+                </form>
 
 
 			</div>
