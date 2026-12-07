@@ -5,7 +5,7 @@ COPY . .
 RUN mvn clean package -DskipTests
 
 # ====== Runtime Stage ======
-FROM openjdk:17-jdk-slim
+FROM eclipse-temurin:17-jre-jammy
 WORKDIR /client
 COPY --from=build /client/target/*.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]
