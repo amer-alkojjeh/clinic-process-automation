@@ -173,7 +173,7 @@ The following parts still require implementation or a separate production design
 - Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires individual staff identity management, MFA, fine-grained authorization, credential rotation, audit logging, and privacy controls.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
 - Feedback notification currently makes feedback available in the patient portal; it does not send an external email.
-- Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
+- Checkout now persists **one provisional draft per treatment** when the BPMN checkout task executes. It snapshots a configurable demonstration unit price and discount, with `BigDecimal` monetary calculations (default: 30.00 USD less 10%, total 27.00 USD, preserving the original $30/10% example). There is no service-specific price list, tax calculation, invoice issuing, payment integration, or settlement; drafts are explicitly **not tax invoices** and never imply payment. Drafts are readable from the patient history after treatment completion; another patient's draft cannot be retrieved by that patient's identifier. Changing demo defaults does not rewrite saved drafts.
 - Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.
 - Before handling real patient data, complete production hardening: SSO/MFA, managed secret rotation, audit logging, data-retention controls, HTTPS deployment, and a deployment-specific privacy/security review.
@@ -188,3 +188,7 @@ The following parts still require implementation or a separate production design
 - ZooKeeper 3.8
 - Docker Compose
 - Thymeleaf
+
+### Demonstration checkout configuration
+
+`CLINIC_DEMO_BASE_PRICE` (default `30.00`), `CLINIC_DEMO_DISCOUNT_RATE` (default `0.10`), and `CLINIC_DEMO_CURRENCY` (default `USD`) control the **simulation only**. USD is an explicit demo interpretation of the original `$` label, not a confirmed business currency. Invoices remain `DRAFT`: they are provisional checkout summaries with no tax, legal issuance, payment, refund, or collection behavior. Define the actual clinic's services, currencies, tax treatment, and price approvals before adding issued invoices or payments.
