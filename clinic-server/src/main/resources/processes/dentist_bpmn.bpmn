@@ -323,13 +323,13 @@
     <bpmn:endEvent id="EndEvent_1eg3shq">
       <bpmn:incoming>SequenceFlow_0r6f5e6</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:businessRuleTask id="Task_02ljvtn" name="Check out patient" camunda:class="io.camunda.server.clinic.delegate.CheckOut">
+    <bpmn:serviceTask id="Task_02ljvtn" name="Prepare draft checkout" camunda:delegateExpression="${checkoutDelegate}">
       <bpmn:incoming>SequenceFlow_13pp3ve</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1m1nsi5</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="DataOutputAssociation_0cfjykf">
         <bpmn:targetRef>DataStoreReference_044bz2y</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
-    </bpmn:businessRuleTask>
+    </bpmn:serviceTask>
     <bpmn:sequenceFlow id="SequenceFlow_0r6f5e6" sourceRef="Task_06o5dkq" targetRef="EndEvent_1eg3shq" />
     <bpmn:sequenceFlow id="SequenceFlow_13u0d5m" sourceRef="ExclusiveGateway_04m5hv5" targetRef="Task_06o5dkq">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${cancelled!=true}</bpmn:conditionExpression>

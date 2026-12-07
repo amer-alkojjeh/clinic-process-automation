@@ -53,3 +53,7 @@ clinic:
       username: ${CLINIC_STAFF_USERNAME}
       password: ${CLINIC_STAFF_PASSWORD}
       display-name: ${CLINIC_STAFF_DISPLAY_NAME:Clinic Administrator}
+  checkout:
+    demo-base-price: ${CLINIC_DEMO_BASE_PRICE:30.00}
+    demo-discount-rate: ${CLINIC_DEMO_DISCOUNT_RATE:0.10}
+    demo-currency: ${CLINIC_DEMO_CURRENCY:USD}
