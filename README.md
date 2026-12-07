@@ -114,7 +114,7 @@ Open the applications:
 | Patient interface | http://localhost/ |
 | Clinic staff sign-in | http://localhost/clinic/login |
 
-The clinic staff demo credentials are configured through:
+The initial clinic administrator is bootstrapped from these environment variables:
 
 ~~~dotenv
 CLINIC_STAFF_USERNAME=clinic
@@ -170,7 +170,7 @@ The following parts still require implementation or a separate production design
 - Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
 - Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.
-- Before handling real patient data, add production-grade authentication, authorization, CSRF protection, secret management, audit logging, data-retention controls, and deployment-specific privacy/security review.
+- Before handling real patient data, complete production hardening: individual staff lifecycle controls, SSO/MFA, immediate revocation of active staff sessions, managed secret rotation, audit logging, data-retention controls, HTTPS deployment, and a deployment-specific privacy/security review.
 
 ## Technology
 
