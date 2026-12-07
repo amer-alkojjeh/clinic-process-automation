@@ -148,7 +148,8 @@ public class SecurityConfig {
                                 "/icons/**", "/img01.png", "/favicon.ico"
                         ).permitAll()
                         .requestMatchers(
-                                "/dashboard", "/treatments/**", "/treatmentSent",
+                                "/dashboard", "/notifications", "/notifications/**",
+                                "/treatments/**", "/treatmentSent",
                                 "/treatmentStatus", "/feedback", "/submitFeedback",
                                 "/feedbackSubmitted", "/sendRequest", "/respondToTreatment",
                                 "/logout"

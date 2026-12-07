@@ -19,6 +19,7 @@ before_feedback=$(db_count patient_feedback)
 before_audit=$(db_count clinic_audit_events)
 before_invoices=$(db_count clinic_invoices)
 before_lab_orders=$(db_count lab_orders)
+before_notifications=$(db_count patient_notifications)
 
 docker compose stop clinic-server
 docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
@@ -51,7 +52,7 @@ fi
 
 versions=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -tAc "SELECT string_agg(coalesce(version,'NULL'), ',' ORDER BY installed_rank) FROM public.flyway_schema_history WHERE success=true;" | tr -d '[:space:]')
-test "$versions" = "0,1,2,3,4" || { echo "Unexpected migrated schema history: $versions"; exit 1; }
+test "$versions" = "0,1,2,3,4,5" || { echo "Unexpected migrated schema history: $versions"; exit 1; }
 
 test "$before_users" = "$(db_count users)"
 test "$before_treatments" = "$(db_count treatment)"
@@ -60,5 +61,6 @@ test "$before_feedback" = "$(db_count patient_feedback)"
 test "$before_audit" = "$(db_count clinic_audit_events)"
 test "$before_invoices" = "$(db_count clinic_invoices)"
 test "$before_lab_orders" = "$(db_count lab_orders)"
+test "$before_notifications" = "$(db_count patient_notifications)"
 
 echo "Existing populated schema baselined and migrated with preserved application row counts."

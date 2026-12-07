@@ -77,6 +77,39 @@ public class UserController {
                 });
     }
 
+    @GetMapping("/notifications")
+    public Mono<String> patientNotifications(HttpSession session, Model model) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) return Mono.just("redirect:/login");
+        return userService.getPatientNotifications(user.getId())
+                .map(response -> {
+                    model.addAttribute("notifications", response.getBody() == null
+                            ? List.of() : response.getBody());
+                    return "notifications";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load patient notifications: {}", error.getMessage());
+                    model.addAttribute("notifications", List.of());
+                    model.addAttribute("error", "Notifications are currently unavailable.");
+                    return Mono.just("notifications");
+                });
+    }
+
+    @PostMapping("/notifications/{id}/read")
+    public Mono<String> markPatientNotificationRead(
+            @org.springframework.web.bind.annotation.PathVariable Long id,
+            HttpSession session, RedirectAttributes redirectAttributes) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) return Mono.just("redirect:/login");
+        return userService.markPatientNotificationRead(id, user.getId())
+                .thenReturn("redirect:/notifications")
+                .onErrorResume(error -> {
+                    LOG.warn("Could not mark notification as read: {}", error.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "Notification could not be updated.");
+                    return Mono.just("redirect:/notifications");
+                });
+    }
+
     @GetMapping("/treatments/{treatmentId}")
     public Mono<String> openTreatment(
             @org.springframework.web.bind.annotation.PathVariable Long treatmentId,

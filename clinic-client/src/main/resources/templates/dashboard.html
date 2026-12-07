@@ -81,6 +81,8 @@
                 <button type="submit">Sign out</button>
             </form>
 
+            <p class="patient-notification-link"><a th:href="@{/notifications}">View my notifications</a></p>
+
             <section class="patient-history" aria-labelledby="history-heading" th:if="${treatments != null}">
                 <h2 id="history-heading">My treatment requests</h2>
                 <p th:if="${#lists.isEmpty(treatments)}">You have no recorded treatment requests yet.</p>

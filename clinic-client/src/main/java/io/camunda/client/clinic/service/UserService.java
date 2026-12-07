@@ -3,6 +3,7 @@ package io.camunda.client.clinic.service;
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
 import io.camunda.client.clinic.dto.ClinicInvoiceView;
+import io.camunda.client.clinic.dto.PatientNotificationView;
 import io.camunda.client.clinic.dto.ClinicStaffAccountView;
 import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
 import io.camunda.client.clinic.dto.ProcessTask;
@@ -138,6 +139,20 @@ public class UserService {
                 ))
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    public Mono<ResponseEntity<List<PatientNotificationView>>> getPatientNotifications(Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/notifications")
+                        .queryParam("userId", userId).build())
+                .retrieve().toEntity(new ParameterizedTypeReference<List<PatientNotificationView>>() {});
+    }
+
+    public Mono<ResponseEntity<Void>> markPatientNotificationRead(Long notificationId, Long userId) {
+        return webClient.post()
+                .uri(uriBuilder -> uriBuilder.path("/client/notifications/{id}/read")
+                        .queryParam("userId", userId).build(notificationId))
+                .retrieve().toBodilessEntity();
     }
 
     public Mono<ResponseEntity<List<Treatment>>> getTreatmentsForUser(Long userId) {
