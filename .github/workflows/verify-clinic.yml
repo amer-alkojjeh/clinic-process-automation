@@ -45,7 +45,26 @@ jobs:
         run: cp .env.example .env
 
       - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose config --format json > /tmp/clinic-compose-config.json
+          python3 - <<'PY'
+          import json
+
+          with open("/tmp/clinic-compose-config.json", encoding="utf-8") as handle:
+              config = json.load(handle)
+
+          published = [(service, port) for service, data in config["services"].items()
+                       for port in data.get("ports", [])]
+          assert published, "Expected local development ports"
+          for service, port in published:
+              address = port.get("host_ip")
+              assert address == "127.0.0.1", (
+                  f"{service} published port {port.get('published')} on {address}, "
+                  "expected 127.0.0.1 only"
+              )
+          print(f"Verified {len(published)} loopback-only published ports.")
+          PY
 
       - name: Build and start the application stack
         run: docker compose up --build --detach

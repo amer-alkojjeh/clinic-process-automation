@@ -1,8 +1,8 @@
 services:
   postgres:
     ports:
-        - "${POSTGRES_PORT}:5432"
+        - "127.0.0.1:${POSTGRES_PORT}:5432"
 
   clinic-server:
     ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
+      - "127.0.0.1:${SERVER_PORT}:${SERVER_PORT}"

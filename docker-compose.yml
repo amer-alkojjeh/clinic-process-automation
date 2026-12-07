@@ -47,7 +47,7 @@ services:
     container_name: clinic-client
     env_file: .env
     ports:
-      - "80:${CLIENT_PORT}"
+      - "127.0.0.1:80:${CLIENT_PORT}"
     environment:
       - SERVER_PORT=${CLIENT_PORT}
       - SERVER_BASE_URL=${SERVER_BASE_URL}
@@ -58,7 +58,7 @@ services:
     image: bitnamilegacy/zookeeper:3.8
     container_name: zookeeper
     ports:
-      - "2181:2181"
+      - "127.0.0.1:2181:2181"
     environment:
       - ALLOW_ANONYMOUS_LOGIN=yes
     networks:
@@ -69,7 +69,7 @@ services:
     container_name: kafka
     env_file: .env
     ports:
-      - "9092:9093"
+      - "127.0.0.1:9092:9093"
     environment:
       - KAFKA_CFG_BROKER_ID=1
       - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
