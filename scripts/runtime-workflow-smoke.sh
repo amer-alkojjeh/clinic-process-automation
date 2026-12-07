@@ -6,17 +6,18 @@ set -a
 set +a
 
 base_url="http://localhost:$SERVER_PORT"
+client_url="http://localhost"
 appointment_date="$(date -u -d '+2 days' +%F)"
 proposed_date="$(date -u -d '+3 days' +%F)"
 
 clinic_cookie_jar="$(mktemp)"
 trap 'rm -f "$clinic_cookie_jar"' EXIT
-unauthenticated_dashboard_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base_url/clinic/dashboard")
+unauthenticated_dashboard_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$client_url/clinic/dashboard")
 test "$unauthenticated_dashboard_status" = "302"
 clinic_login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -c "$clinic_cookie_jar" \
   --data-urlencode "username=$CLINIC_STAFF_USERNAME" \
   --data-urlencode "password=$CLINIC_STAFF_PASSWORD" \
-  "$base_url/clinic/login")
+  "$client_url/clinic/login")
 test "$clinic_login_status" = "302"
 
 assert_task() {
@@ -124,20 +125,20 @@ create_request() {
 
 # Scenario 1: clinic confirms the requested appointment and the patient accepts.
 create_request "confirmed-accepted"
-clinic_dashboard=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$base_url/clinic/dashboard")
+clinic_dashboard=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 printf '%s' "$clinic_dashboard" | grep -Fq "CI confirmed-accepted"
-clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$base_url/clinic/treatments/$TREATMENT_ID")
+clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Proceed with requested appointment"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 clinic_review_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
-  --data-urlencode "approved=true" "$base_url/clinic/treatments/$TREATMENT_ID/review")
+  --data-urlencode "approved=true" "$client_url/clinic/treatments/$TREATMENT_ID/review")
 test "$clinic_review_status" = "302"
 assert_treatment_status "AWAITING_CLINIC_DECISION"
 assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
-clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$base_url/clinic/treatments/$TREATMENT_ID")
+clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Confirm requested appointment"
 clinic_decision_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
-  --data-urlencode "comments=CI clinic confirmation" "$base_url/clinic/treatments/$TREATMENT_ID/decision")
+  --data-urlencode "comments=CI clinic confirmation" "$client_url/clinic/treatments/$TREATMENT_ID/decision")
 test "$clinic_decision_status" = "302"
 assert_treatment_status "AWAITING_PATIENT_RESPONSE"
 assert_runtime_variable "$PATIENT_PROCESS_ID" "confirmation" true
@@ -154,20 +155,20 @@ echo "Confirmed appointment acceptance correlated in both processes."
 
 # Scenario 2: clinic proposes an alteration and the patient accepts it.
 create_request "alteration-accepted"
-clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$base_url/clinic/treatments/$TREATMENT_ID")
+clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Propose an alternative appointment"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 clinic_review_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
-  --data-urlencode "approved=false" "$base_url/clinic/treatments/$TREATMENT_ID/review")
+  --data-urlencode "approved=false" "$client_url/clinic/treatments/$TREATMENT_ID/review")
 test "$clinic_review_status" = "302"
 assert_task "$CLINIC_PROCESS_ID" "Task_161mlly"
-clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$base_url/clinic/treatments/$TREATMENT_ID")
+clinic_detail=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/treatments/$TREATMENT_ID")
 printf '%s' "$clinic_detail" | grep -Fq "Proposed date"
 clinic_decision_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -b "$clinic_cookie_jar" \
   --data-urlencode "proposedDate=$proposed_date" \
   --data-urlencode "proposedTime=10:30" \
   --data-urlencode "comments=CI proposed alternative" \
-  "$base_url/clinic/treatments/$TREATMENT_ID/decision")
+  "$client_url/clinic/treatments/$TREATMENT_ID/decision")
 test "$clinic_decision_status" = "302"
 assert_task "$PATIENT_PROCESS_ID" "Task_PatientAlterationResponse"
 assert_patient_ownership
