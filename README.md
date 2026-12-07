@@ -163,14 +163,14 @@ The runtime workflow uses synthetic patient data.
 
 The following parts still require implementation or a separate production design:
 
-- The client uses separate Spring Security authentication flows for patients and clinic staff. Patient credentials are validated by the patient password service; clinic staff credentials are checked against BCrypt hashes in PostgreSQL. The environment-configured bootstrap account is created once as `ROLE_CLINIC_ADMIN`; the administrator can create and enable/disable individual `ROLE_CLINIC_STAFF` accounts. The admin role also inherits clinic staff access. CSRF protection, session-ID rotation, logout, and separate patient/clinic route authorization are enabled. SSO, MFA, and immediate revocation of already active staff sessions after account disablement remain unimplemented.
+- The client uses separate Spring Security authentication flows for patients and clinic staff. Patient credentials are validated by the patient password service; clinic staff credentials are checked against BCrypt hashes in PostgreSQL. The environment-configured bootstrap account is created once as `ROLE_CLINIC_ADMIN`; the administrator can create and enable/disable individual `ROLE_CLINIC_STAFF` accounts. The admin role also inherits clinic staff access. CSRF protection, session-ID rotation, logout, separate patient/clinic route authorization, and active-session invalidation when a staff account is disabled are enabled. SSO and MFA remain unimplemented.
 - Internal clinic REST requests require a shared service token in addition to the Compose network boundary. Development port mappings are loopback-only. Production deployment still requires individual staff identity management, MFA, fine-grained authorization, credential rotation, audit logging, and privacy controls.
 - External email delivery is not implemented; SendEmail is currently a placeholder.
 - Feedback notification currently makes feedback available in the patient portal; it does not send an external email.
 - Checkout uses a hard-coded demonstration amount and discount. It is not a payment integration.
 - Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.
-- Before handling real patient data, complete production hardening: individual staff lifecycle controls, SSO/MFA, immediate revocation of active staff sessions, managed secret rotation, audit logging, data-retention controls, HTTPS deployment, and a deployment-specific privacy/security review.
+- Before handling real patient data, complete production hardening: SSO/MFA, managed secret rotation, audit logging, data-retention controls, HTTPS deployment, and a deployment-specific privacy/security review.
 
 ## Technology
 

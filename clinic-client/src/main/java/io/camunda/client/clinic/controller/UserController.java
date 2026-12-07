@@ -1,5 +1,6 @@
 package io.camunda.client.clinic.controller;
 
+import io.camunda.client.clinic.config.ClinicStaffPrincipal;
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
 import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
@@ -7,6 +8,10 @@ import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
 import io.camunda.client.clinic.service.UserService;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -30,9 +35,15 @@ public class UserController {
 
     private static final Logger LOG = LoggerFactory.getLogger(UserController.class);
     private final UserService userService;
+    private SessionRegistry sessionRegistry = new SessionRegistryImpl();
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    @Autowired
+    public void setSessionRegistry(SessionRegistry sessionRegistry) {
+        this.sessionRegistry = sessionRegistry;
     }
 
     @GetMapping("/register")
@@ -361,6 +372,9 @@ public class UserController {
 
         return userService.setClinicStaffEnabled(staffId, enabled)
                 .map(response -> {
+                    if (!enabled) {
+                        expireClinicStaffSessions(staffId);
+                    }
                     redirectAttributes.addFlashAttribute(
                             "success", enabled ? "Clinic staff account enabled." : "Clinic staff account disabled.");
                     return "redirect:/clinic/admin/staff";
@@ -444,6 +458,16 @@ public class UserController {
 
     private boolean isClinicAdmin(HttpSession session) {
         return "CLINIC_ADMIN".equals(session.getAttribute("clinicStaffRole"));
+    }
+
+    private void expireClinicStaffSessions(Long staffId) {
+        for (Object principal : sessionRegistry.getAllPrincipals()) {
+            if (principal instanceof ClinicStaffPrincipal staff && staffId.equals(staff.id())) {
+                for (SessionInformation session : sessionRegistry.getAllSessions(principal, false)) {
+                    session.expireNow();
+                }
+            }
+        }
     }
 
     private void addTreatmentDetails(Model model, User user, Treatment treatment) {

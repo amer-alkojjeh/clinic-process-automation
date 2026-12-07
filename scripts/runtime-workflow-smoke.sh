@@ -161,6 +161,14 @@ disable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code
 echo "Staff account disable endpoint returned HTTP $disable_staff_status."
 test "$disable_staff_status" = "302"
 
+existing_staff_redirect=$(curl --silent --output /dev/null --write-out '%{redirect_url}' \
+  -b "$staff_cookie_jar" "$client_url/clinic/dashboard")
+[[ "$existing_staff_redirect" == */clinic/login?expired ]] || {
+  echo "Disabled staff session was not expired: $existing_staff_redirect"
+  exit 1
+}
+echo "Disabling a staff account revoked its existing browser session."
+
 disabled_login_page=$(curl --fail --silent --show-error -c "$disabled_staff_cookie_jar" "$client_url/clinic/login")
 DISABLED_STAFF_CSRF_TOKEN=$(printf '%s' "$disabled_login_page" | csrf_token_from_html)
 disabled_staff_headers=$(mktemp)

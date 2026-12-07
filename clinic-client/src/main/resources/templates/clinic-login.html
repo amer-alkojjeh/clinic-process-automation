@@ -23,6 +23,7 @@
     <p class="error" th:if="${error}" th:text="${error}"></p>
     <p class="error" th:if="${param.error}">Invalid clinic staff credentials.</p>
     <p th:if="${param.logout}">You have signed out.</p>
+    <p class="error" th:if="${param.expired}">Your clinic session was ended because this account was disabled.</p>
     <form th:action="@{/clinic/login}" method="post">
         <label for="username">Username</label>
         <input id="username" name="username" type="text" autocomplete="username" required>
