@@ -47,24 +47,27 @@ public class UserService {
                 .toEntity(ClinicStaffAccountView.class);
     }
 
-    public Mono<ResponseEntity<List<ClinicStaffAccountView>>> getClinicStaffAccounts() {
+    public Mono<ResponseEntity<List<ClinicStaffAccountView>>> getClinicStaffAccounts(Long actorId) {
         return webClient.get()
                 .uri("/client/clinic/staff")
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .retrieve()
                 .toEntity(new ParameterizedTypeReference<List<ClinicStaffAccountView>>() {});
     }
 
-    public Mono<ResponseEntity<ClinicStaffAccountView>> createClinicStaffAccount(ClinicStaffCreateRequest request) {
+    public Mono<ResponseEntity<ClinicStaffAccountView>> createClinicStaffAccount(ClinicStaffCreateRequest request, Long actorId) {
         return webClient.post()
                 .uri("/client/clinic/staff")
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .bodyValue(request)
                 .retrieve()
                 .toEntity(ClinicStaffAccountView.class);
     }
 
-    public Mono<ResponseEntity<ClinicStaffAccountView>> setClinicStaffEnabled(Long id, boolean enabled) {
+    public Mono<ResponseEntity<ClinicStaffAccountView>> setClinicStaffEnabled(Long id, boolean enabled, Long actorId) {
         return webClient.patch()
                 .uri("/client/clinic/staff/{id}/enabled", id)
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .bodyValue(Map.of("enabled", enabled))
                 .retrieve()
                 .toEntity(ClinicStaffAccountView.class);
@@ -95,16 +98,18 @@ public class UserService {
                 .toEntity(ClinicTreatmentView.class);
     }
 
-    public Mono<ResponseEntity<Treatment>> reviewClinicRequest(Long treatmentId, boolean approved) {
+    public Mono<ResponseEntity<Treatment>> reviewClinicRequest(Long treatmentId, boolean approved, Long actorId) {
         return webClient.post().uri("/client/treatments/{treatmentId}/clinic-review", treatmentId)
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .bodyValue(Map.of("approved", approved))
                 .retrieve()
                 .toEntity(Treatment.class);
     }
 
     public Mono<ResponseEntity<Treatment>> completeClinicDecision(
-            Long treatmentId, String proposedDate, String proposedTime, String comments) {
+            Long treatmentId, String proposedDate, String proposedTime, String comments, Long actorId) {
         return webClient.post().uri("/client/treatments/{treatmentId}/clinic-decision", treatmentId)
+                .header("X-Clinic-Staff-Id", actorId.toString())
                 .bodyValue(Map.of(
                         "proposedDate", proposedDate == null ? "" : proposedDate,
                         "proposedTime", proposedTime == null ? "" : proposedTime,

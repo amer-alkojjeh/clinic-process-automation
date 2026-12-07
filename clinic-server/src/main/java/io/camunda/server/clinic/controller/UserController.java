@@ -3,6 +3,8 @@ package io.camunda.server.clinic.controller;
 import io.camunda.server.clinic.dto.*;
 import io.camunda.server.clinic.repository.UserRepository;
 import io.camunda.server.clinic.service.PasswordService;
+import io.camunda.server.clinic.service.ClinicAuditService;
+import io.camunda.server.clinic.dto.ClinicStaffAccount;
 import io.camunda.server.clinic.service.ProcessService;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
@@ -21,11 +23,14 @@ public class UserController {
     private final ProcessService processService;
     private final UserRepository userRepository;
     private final PasswordService passwordService;
+    private final ClinicAuditService auditService;
 
-    public UserController(ProcessService processService, UserRepository userRepository, PasswordService passwordService) {
+    public UserController(ProcessService processService, UserRepository userRepository,
+                          PasswordService passwordService, ClinicAuditService auditService) {
         this.processService = processService;
         this.userRepository = userRepository;
         this.passwordService = passwordService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -120,16 +125,26 @@ public class UserController {
     @Transactional
     @PostMapping("/treatments/{treatmentId}/clinic-review")
     public ResponseEntity<Treatment> reviewClinicRequest(
-            @PathVariable Long treatmentId, @RequestBody ClinicReviewRequest request) {
-        return ResponseEntity.ok(processService.reviewClinicRequest(treatmentId, request.approved()));
+            @PathVariable Long treatmentId, @RequestBody ClinicReviewRequest request,
+            @RequestHeader("X-Clinic-Staff-Id") Long actorId) {
+        ClinicStaffAccount actor = auditService.requireActiveStaff(actorId);
+        Treatment result = processService.reviewClinicRequest(treatmentId, request.approved());
+        auditService.recordSuccess(actor, "CLINIC_REQUEST_REVIEWED", "TREATMENT", treatmentId);
+        return ResponseEntity.ok(result);
     }
 
     @Transactional
     @PostMapping("/treatments/{treatmentId}/clinic-decision")
     public ResponseEntity<Treatment> completeClinicDecision(
-            @PathVariable Long treatmentId, @RequestBody ClinicDecisionRequest request) {
-        return ResponseEntity.ok(processService.completeClinicDecision(
-                treatmentId, request.proposedDate(), request.proposedTime(), request.comments()));
+            @PathVariable Long treatmentId, @RequestBody ClinicDecisionRequest request,
+            @RequestHeader("X-Clinic-Staff-Id") Long actorId) {
+        ClinicStaffAccount actor = auditService.requireActiveStaff(actorId);
+        Treatment result = processService.completeClinicDecision(
+                treatmentId, request.proposedDate(), request.proposedTime(), request.comments());
+        auditService.recordSuccess(actor, result.isClinicConfirmed()
+                ? "CLINIC_APPOINTMENT_CONFIRMED" : "CLINIC_ALTERNATIVE_PROPOSED",
+                "TREATMENT", treatmentId);
+        return ResponseEntity.ok(result);
     }
 
     @Transactional

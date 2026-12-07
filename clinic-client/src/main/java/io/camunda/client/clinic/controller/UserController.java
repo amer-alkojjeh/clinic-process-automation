@@ -322,7 +322,7 @@ public class UserController {
             return Mono.just("redirect:/clinic/dashboard");
         }
 
-        return userService.getClinicStaffAccounts()
+        return userService.getClinicStaffAccounts(clinicActorId(session))
                 .map(response -> {
                     model.addAttribute("staffAccounts", response.getBody() == null ? List.of() : response.getBody());
                     model.addAttribute("clinicStaffName", session.getAttribute("clinicStaffDisplayName"));
@@ -347,7 +347,8 @@ public class UserController {
             return Mono.just("redirect:/clinic/dashboard");
         }
 
-        return userService.createClinicStaffAccount(new ClinicStaffCreateRequest(username, displayName, password))
+        return userService.createClinicStaffAccount(
+                new ClinicStaffCreateRequest(username, displayName, password), clinicActorId(session))
                 .map(response -> {
                     redirectAttributes.addFlashAttribute("success", "Clinic staff account created.");
                     return "redirect:/clinic/admin/staff";
@@ -370,7 +371,7 @@ public class UserController {
             return Mono.just("redirect:/clinic/dashboard");
         }
 
-        return userService.setClinicStaffEnabled(staffId, enabled)
+        return userService.setClinicStaffEnabled(staffId, enabled, clinicActorId(session))
                 .map(response -> {
                     if (!enabled) {
                         expireClinicStaffSessions(staffId);
@@ -422,7 +423,7 @@ public class UserController {
             return Mono.just("redirect:/clinic/login");
         }
 
-        return userService.reviewClinicRequest(treatmentId, approved)
+        return userService.reviewClinicRequest(treatmentId, approved, clinicActorId(session))
                 .map(response -> "redirect:/clinic/treatments/" + treatmentId)
                 .onErrorResume(error -> {
                     LOG.warn("Clinic review failed for treatment {}: {}", treatmentId, error.getMessage());
@@ -443,13 +444,22 @@ public class UserController {
             return Mono.just("redirect:/clinic/login");
         }
 
-        return userService.completeClinicDecision(treatmentId, proposedDate, proposedTime, comments)
+        return userService.completeClinicDecision(
+                treatmentId, proposedDate, proposedTime, comments, clinicActorId(session))
                 .map(response -> "redirect:/clinic/dashboard")
                 .onErrorResume(error -> {
                     LOG.warn("Clinic decision failed for treatment {}: {}", treatmentId, error.getMessage());
                     redirectAttributes.addFlashAttribute("error", "The clinic decision could not be saved: " + error.getMessage());
                     return Mono.just("redirect:/clinic/treatments/" + treatmentId);
                 });
+    }
+
+    private Long clinicActorId(HttpSession session) {
+        Object actorId = session.getAttribute("clinicStaffId");
+        if (!(actorId instanceof Number number)) {
+            throw new IllegalStateException("Clinic staff identity is missing from the authenticated session");
+        }
+        return number.longValue();
     }
 
     private boolean isClinicStaff(HttpSession session) {
