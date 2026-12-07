@@ -8,6 +8,6 @@ import jakarta.validation.constraints.Size;
 
 public record FeedbackRequest(
         @NotNull @Positive Long userId,
-        @NotBlank @Pattern(regexp = "Excellent|Good|Satisfactory|Poor") String rating,
+        @NotBlank @Pattern(regexp = "^(Excellent|Good|Satisfactory|Poor)$") String rating,
         @Size(max = 2000) String comments) {
 }

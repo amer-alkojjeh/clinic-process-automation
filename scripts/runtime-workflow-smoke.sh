@@ -225,9 +225,9 @@ if [ "$feedback_available" != true ]; then
 fi
 
 assert_runtime_variable "$PATIENT_PROCESS_ID" "feedbackRequested" true
-assert_runtime_variable "$CLINIC_PROCESS_ID" "routine" true
-assert_runtime_variable "$CLINIC_PROCESS_ID" "special" false
 assert_process_finished "$CLINIC_PROCESS_ID"
+assert_history_variable "$CLINIC_PROCESS_ID" "routine" true
+assert_history_variable "$CLINIC_PROCESS_ID" "special" false
 
 wrong_availability_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   "$base_url/client/treatments/$TREATMENT_ID/feedback-availability?userId=999999")
