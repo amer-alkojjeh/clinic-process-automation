@@ -20,7 +20,7 @@ jobs:
           cache: maven
           cache-dependency-path: clinic-server/pom.xml
       - name: Test clinic-server
-        run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml test
+        run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml verify
 
   client-tests:
     runs-on: ubuntu-latest
@@ -33,4 +33,4 @@ jobs:
           cache: maven
           cache-dependency-path: clinic-client/pom.xml
       - name: Test clinic-client
-        run: mvn --batch-mode --no-transfer-progress -f clinic-client/pom.xml test
+        run: mvn --batch-mode --no-transfer-progress -f clinic-client/pom.xml verify
