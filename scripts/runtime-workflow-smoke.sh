@@ -138,16 +138,18 @@ test "$disable_staff_status" = "302"
 
 disabled_login_page=$(curl --fail --silent --show-error -c "$disabled_staff_cookie_jar" "$client_url/clinic/login")
 DISABLED_STAFF_CSRF_TOKEN=$(printf '%s' "$disabled_login_page" | csrf_token_from_html)
+disabled_staff_headers=$(mktemp)
 disabled_staff_login_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -D "$disabled_staff_headers" \
   -b "$disabled_staff_cookie_jar" -c "$disabled_staff_cookie_jar" \
   --data-urlencode "username=$CI_STAFF_USERNAME" \
   --data-urlencode "password=$CI_STAFF_PASSWORD" \
   --data-urlencode "_csrf=$DISABLED_STAFF_CSRF_TOKEN" \
   "$client_url/clinic/login")
+disabled_staff_redirect=$(awk 'tolower($1)=="location:" {sub(/\r$/, "", $2); value=$2} END {print value}' "$disabled_staff_headers")
+rm -f "$disabled_staff_headers"
 test "$disabled_staff_login_status" = "302"
-disabled_staff_redirect=$(curl --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
-  -b "$disabled_staff_cookie_jar" "$client_url/clinic/login")
-test "$disabled_staff_redirect" = "$client_url/clinic/login"
+test "$disabled_staff_redirect" = "/clinic/login?error"
 
 clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
 CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
