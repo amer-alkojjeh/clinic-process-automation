@@ -133,11 +133,11 @@ test -n "$CI_STAFF_ID"
 echo "New staff account persisted in PostgreSQL."
 
 staff_auth_payload=$(printf '{"username":"%s","password":"%s"}' "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD")
-staff_auth_api_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-  -H "Content-Type: application/json" --data "$staff_auth_payload" \
+staff_auth_response=$(curl --silent --show-error -H "Content-Type: application/json" --data "$staff_auth_payload" \
   "$base_url/client/clinic/staff/authenticate")
-echo "Direct staff authentication API returned HTTP $staff_auth_api_status."
-test "$staff_auth_api_status" = "200"
+staff_auth_api_status=$(printf '%s' "$staff_auth_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["role"])')
+echo "Direct staff authentication API returned role $staff_auth_api_status."
+test "$staff_auth_api_status" = "CLINIC_STAFF"
 
 printf '%s' "$clinic_staff_json" | grep -Fq "$CI_STAFF_USERNAME"
 echo "Staff account is present in the backend account list."
@@ -146,6 +146,7 @@ login_web_user "$client_url/clinic/login" "$staff_cookie_jar" "$CI_STAFF_USERNAM
 echo "New staff account login verified."
 staff_admin_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -b "$staff_cookie_jar" "$client_url/clinic/admin/staff")
+echo "Ordinary clinic staff administration-route status: $staff_admin_status."
 test "$staff_admin_status" = "403"
 
 disable_staff_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
