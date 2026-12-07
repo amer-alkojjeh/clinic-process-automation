@@ -501,7 +501,14 @@ assert_process_finished "$PATIENT_PROCESS_ID"
 cancelled_invoice_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -tAc "SELECT COUNT(*) FROM clinic_invoices WHERE treatment_id=$TREATMENT_ID;" | tr -d '[:space:]')
 test "$cancelled_invoice_count" = "0"
-echo "Alteration rejection closed both correlated processes without generating a checkout draft."
+# A closed patient workflow must refuse a second decision and remain canceled.
+repeated_rejection_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H "Content-Type: application/json" \
+  --data "{\"userId\":$USER_ID,\"accepted\":true}" \
+  "$base_url/client/treatments/$TREATMENT_ID/patient-response")
+test "$repeated_rejection_status" = "409"
+assert_treatment_status "CANCELED"
+echo "Alteration rejection closed both correlated processes, without invoicing or reopening a cancelled treatment."
 
 
 # Scenario 4: a real non-routine treatment reaches the Kafka laboratory request
@@ -517,7 +524,10 @@ assert_treatment_status "CONFIRMED"
 LAB_TREATMENT_ID="$TREATMENT_ID"
 LAB_USER_ID="$USER_ID"
 LAB_CLINIC_PROCESS_ID="$CLINIC_PROCESS_ID"
-echo "Specialist treatment accepted; waiting for its BPMN timer and laboratory request."
+lab_feedback_early=$(curl --fail --silent --show-error \
+  "$base_url/client/treatments/$LAB_TREATMENT_ID/feedback-availability?userId=$LAB_USER_ID")
+test "$lab_feedback_early" = "false"
+echo "Specialist treatment accepted; feedback is unavailable before its BPMN timer."
 
 # Scenario 5: a routine appointment reaches the patient feedback user task and persists feedback.
 create_request "feedback" "+3 minutes"
@@ -527,6 +537,10 @@ assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
 post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI feedback scenario confirmation"}'
 post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
 assert_treatment_status "CONFIRMED"
+# An appointment scheduled three minutes ahead must not immediately grant feedback.
+early_feedback=$(curl --fail --silent --show-error \
+  "$base_url/client/treatments/$TREATMENT_ID/feedback-availability?userId=$USER_ID")
+test "$early_feedback" = "false"
 
 feedback_available=false
 for attempt in $(seq 1 240); do
