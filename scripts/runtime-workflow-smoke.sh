@@ -117,8 +117,8 @@ assert_clinic_audit_event() {
 }
 
 applied_migrations=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2') AND success=true;" | tr -d '[:space:]')
-test "$applied_migrations" = "2"
+  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2','3') AND success=true;" | tr -d '[:space:]')
+test "$applied_migrations" = "3"
 echo "Versioned Flyway migrations and actor enforcement verified."
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
@@ -445,7 +445,10 @@ assert_treatment_status "CANCELED"
 assert_history_variable "$CLINIC_PROCESS_ID" "decline" true
 assert_process_finished "$CLINIC_PROCESS_ID"
 assert_process_finished "$PATIENT_PROCESS_ID"
-echo "Alteration rejection closed both correlated processes."
+cancelled_invoice_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT COUNT(*) FROM clinic_invoices WHERE treatment_id=$TREATMENT_ID;" | tr -d '[:space:]')
+test "$cancelled_invoice_count" = "0"
+echo "Alteration rejection closed both correlated processes without generating a checkout draft."
 
 
 # Scenario 4: a routine appointment reaches the patient feedback user task and persists feedback.
@@ -501,7 +504,31 @@ feedback_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$P
   -tAc "SELECT COUNT(*) FROM patient_feedback WHERE treatment_id=$TREATMENT_ID AND rating='Excellent';" | tr -d '[:space:]')
 test "$feedback_count" = "1"
 assert_process_finished "$PATIENT_PROCESS_ID"
-echo "Feedback persisted once and the patient feedback task completed."
+
+# The demo checkout generates a draft only after the appointment's workflow
+# reaches its checkout service task. Never treat this document as a payment.
+checkout_json=$(curl --fail --silent --show-error \
+  "$base_url/client/treatments/$TREATMENT_ID/invoice?userId=$USER_ID")
+printf '%s' "$checkout_json" | python3 -c 'import json,decimal,sys; v=json.load(sys.stdin); D=decimal.Decimal; assert v["status"]=="DRAFT"; assert v["currency"]=="USD"; assert D(str(v["subtotal"]))==D("30.00"); assert D(str(v["discountRate"]))==D("0.1000"); assert D(str(v["discountAmount"]))==D("3.00"); assert D(str(v["total"]))==D("27.00"); assert v["treatmentId"]==int(sys.argv[1])' "$TREATMENT_ID"
+
+draft_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT COUNT(*) FROM clinic_invoices WHERE treatment_id=$TREATMENT_ID;" | tr -d '[:space:]')
+test "$draft_count" = "1"
+
+other_patient_invoice_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  "$base_url/client/treatments/$TREATMENT_ID/invoice?userId=999999")
+test "$other_patient_invoice_status" = "404"
+
+login_web_user "$client_url/login" "$patient_cookie_jar" "$PATIENT_EMAIL" "ci-only"
+patient_checkout_page=$(curl --fail --silent --show-error \
+  -b "$patient_cookie_jar" "$client_url/treatments/$TREATMENT_ID/invoice")
+printf '%s' "$patient_checkout_page" | grep -Fq "Demonstration only"
+printf '%s' "$patient_checkout_page" | grep -Fq "27.00"
+printf '%s' "$patient_checkout_page" | grep -Fq "No payment has been processed"
+patient_checkout_history=$(curl --fail --silent --show-error -b "$patient_cookie_jar" "$client_url/dashboard")
+printf '%s' "$patient_checkout_history" | grep -Fq "/treatments/$TREATMENT_ID/invoice"
+
+echo "Feedback persisted once; checkout draft saved once, patient-owned and rendered in portal."
 
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
