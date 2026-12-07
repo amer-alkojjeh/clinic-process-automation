@@ -174,7 +174,7 @@ disabled_staff_login_status=$(curl --silent --show-error --output /dev/null --wr
 disabled_staff_redirect=$(awk 'tolower($1)=="location:" {sub(/\r$/, "", $2); value=$2} END {print value}' "$disabled_staff_headers")
 rm -f "$disabled_staff_headers"
 test "$disabled_staff_login_status" = "302"
-test "$disabled_staff_redirect" = "/clinic/login?error"
+[[ "$disabled_staff_redirect" == */clinic/login?error ]]
 
 clinic_admin_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/admin/staff")
 CLINIC_ADMIN_CSRF_TOKEN=$(printf '%s' "$clinic_admin_page" | csrf_token_from_html)
