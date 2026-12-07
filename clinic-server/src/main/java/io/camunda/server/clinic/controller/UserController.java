@@ -2,28 +2,34 @@ package io.camunda.server.clinic.controller;
 
 import io.camunda.server.clinic.dto.*;
 import io.camunda.server.clinic.repository.UserRepository;
+import io.camunda.server.clinic.service.PasswordService;
 import io.camunda.server.clinic.service.ProcessService;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.camunda.bpm.engine.task.Task;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/client")
 public class UserController {
 
-    @Autowired
-    private ProcessService processService;
+    private final ProcessService processService;
+    private final UserRepository userRepository;
+    private final PasswordService passwordService;
 
-    @Autowired
-    private UserRepository userRepository;
+    public UserController(ProcessService processService, UserRepository userRepository, PasswordService passwordService) {
+        this.processService = processService;
+        this.userRepository = userRepository;
+        this.passwordService = passwordService;
+    }
 
     @Transactional
     @PostMapping("/register")
-    public ResponseEntity<User> registerUser(@RequestBody User user) {
+    public ResponseEntity<User> registerUser(@Valid @RequestBody User user) {
+        user.setPassword(passwordService.encode(user.getPassword()));
         boolean existingUser = userRepository.findByEmail(user.getEmail()).isPresent();
         if (existingUser) {
             throw new IllegalArgumentException("User with this email already exists.");
@@ -32,11 +38,12 @@ public class UserController {
         return ResponseEntity.ok(savedUser);
     }
 
+    @Transactional
     @PostMapping("/authenticate")
-    public boolean authenticateUser(@RequestBody User user) {
+    public boolean authenticateUser(@Valid @RequestBody User user) {
         User foundUser = userRepository.findByEmail(user.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User with email " + user.getEmail() + " not found"));
-        return user.getPassword().equals(foundUser.getPassword());
+        return passwordService.matchesAndUpgrade(foundUser, user.getPassword());
     }
 
     @PostMapping("/start")
@@ -45,12 +52,13 @@ public class UserController {
         return ResponseEntity.ok(user);
     }
 
+    @Transactional
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<User>> loginUser(@RequestBody User user) {
+    public ResponseEntity<ApiResponse<User>> loginUser(@Valid @RequestBody User user) {
         User foundUser = userRepository.findByEmail(user.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!user.getPassword().equals(foundUser.getPassword())) {
+        if (!passwordService.matchesAndUpgrade(foundUser, user.getPassword())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ApiResponse<>("Invalid password", null));
         }

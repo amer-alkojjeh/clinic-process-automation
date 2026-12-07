@@ -62,10 +62,19 @@ create_request() {
 
   user_payload=$(printf '{"email":"%s","userName":"CI %s","password":"ci-only","phoneNumber":"0000000000"}' "$email" "$label")
   registration=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/register")
-  user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+  user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert "password" not in data, "Registration response leaked password"; print(data["id"])')
+  stored_password=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT password FROM users WHERE id=$user_id" | tr -d '[:space:]')
+  case "$stored_password" in
+    '$2a$'*|'$2b$'*|'$2y$'*) ;;
+    *) echo "Password was not stored as a BCrypt hash"; exit 1 ;;
+  esac
 
   login=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$user_payload" "$base_url/client/login")
-  patient_process_id=$(printf '%s' "$login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["processInstanceId"])')
+  patient_process_id=$(printf '%s' "$login" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert "password" not in data["data"], "Login response leaked password"; print(data["processInstanceId"])')
+
+  invalid_payload=$(printf '{"email":"%s","password":"wrong-password"}' "$email")
+  invalid_status=$(curl --silent --output /dev/null --write-out '%{http_code}' -H "Content-Type: application/json" --data "$invalid_payload" "$base_url/client/login")
+  test "$invalid_status" = "401"
   assert_task "$patient_process_id" "treatment_request"
 
   treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"09:00:00","notes":"CI workflow test"}' "$user_id" "$appointment_date")

@@ -33,13 +33,9 @@ camunda:
     deployment-resource-pattern: classpath*:processes/*.bpmn
 
 
-logging:
-  level:
-    org.springframework.web.client.RestTemplate: TRACE
-
 
 server:
   port: ${SERVER_PORT}
 
 
-debug: true
+debug: false
