@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Identify failed assertions in the long end-to-end workflow script.
+# The cleanup EXIT trap is installed separately below and remains active.
+trap 'exit_status=$?; echo "Runtime smoke test failed at line $LINENO (exit $exit_status): $BASH_COMMAND" >&2' ERR
 
 set -a
 . ./.env

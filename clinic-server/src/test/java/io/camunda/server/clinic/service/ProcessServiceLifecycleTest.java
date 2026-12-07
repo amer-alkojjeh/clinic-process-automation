@@ -7,6 +7,7 @@ import io.camunda.server.clinic.repository.UserRepository;
 import io.camunda.server.clinic.validation.WorkflowConflictException;
 import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.TaskService;
+import org.camunda.bpm.engine.runtime.ProcessInstance;
 import org.camunda.bpm.engine.runtime.ProcessInstanceQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,4 +103,51 @@ class ProcessServiceLifecycleTest {
         verify(treatments).save(treatment);
         verify(runtime, never()).deleteProcessInstance(anyString(), anyString());
     }
+    @Test
+    void cancelingActiveTreatmentDeletesBothActiveCamundaInstances() {
+        Treatment treatment = saved(Treatment.AppointmentStatus.ACTIVE);
+        ProcessInstanceQuery query = mock(ProcessInstanceQuery.class);
+        when(runtime.createProcessInstanceQuery()).thenReturn(query);
+        when(query.processInstanceId(anyString())).thenReturn(query);
+        when(query.singleResult()).thenReturn(mock(ProcessInstance.class));
+
+        service.cancelAppointment(42L);
+
+        assertEquals(Treatment.AppointmentStatus.CANCELED, treatment.getStatus());
+        verify(treatments).save(treatment);
+        verify(runtime).deleteProcessInstance("clinic-process", "Appointment canceled");
+        verify(runtime).deleteProcessInstance("patient-process", "Appointment canceled");
+    }
+
+    @Test
+    void completingConfirmedTreatmentDeletesBothActiveCamundaInstances() {
+        Treatment treatment = saved(Treatment.AppointmentStatus.CONFIRMED);
+        ProcessInstanceQuery query = mock(ProcessInstanceQuery.class);
+        when(runtime.createProcessInstanceQuery()).thenReturn(query);
+        when(query.processInstanceId(anyString())).thenReturn(query);
+        when(query.singleResult()).thenReturn(mock(ProcessInstance.class));
+
+        service.completeAppointment(42L);
+
+        assertEquals(Treatment.AppointmentStatus.COMPLETED, treatment.getStatus());
+        verify(treatments).save(treatment);
+        verify(runtime).deleteProcessInstance("clinic-process", "Appointment completed");
+        verify(runtime).deleteProcessInstance("patient-process", "Appointment completed");
+    }
+
+    @Test
+    void deletionFailurePropagatesInsteadOfReportingSuccessfulCompletion() {
+        saved(Treatment.AppointmentStatus.CONFIRMED);
+        ProcessInstanceQuery query = mock(ProcessInstanceQuery.class);
+        when(runtime.createProcessInstanceQuery()).thenReturn(query);
+        when(query.processInstanceId(anyString())).thenReturn(query);
+        when(query.singleResult()).thenReturn(mock(ProcessInstance.class));
+        doThrow(new IllegalStateException("Camunda deletion failed"))
+                .when(runtime).deleteProcessInstance("patient-process", "Appointment completed");
+
+        assertThrows(IllegalStateException.class, () -> service.completeAppointment(42L));
+        verify(runtime).deleteProcessInstance("clinic-process", "Appointment completed");
+        verify(runtime).deleteProcessInstance("patient-process", "Appointment completed");
+    }
 }
+
