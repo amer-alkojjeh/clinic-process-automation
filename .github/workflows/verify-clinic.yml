@@ -82,6 +82,7 @@ jobs:
             if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then
               echo "Kafka is accepting client connections."
               docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
+              docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic.DLT --partitions 1 --replication-factor 1
               exit 0
             fi
             sleep 2
@@ -153,6 +154,28 @@ jobs:
             -tAc "SELECT status FROM lab_orders WHERE order_id='$order_id';" | tr -d '[:space:]')
           test "$state" = "LAB_WORKFLOW_COMPLETED"
           echo "Kafka replay did not duplicate the laboratory process; persisted order remains complete."
+
+      - name: Verify invalid Kafka events are quarantined
+        run: |
+          set -euo pipefail
+          # Publish one malformed event after the successful lab scenario.
+          printf '{not-json\\n' |
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
+
+          # Consume from the dedicated quarantine topic; fail if the message
+          # never arrives (previously malformed events could retry indefinitely).
+          dead_letter=""
+          for attempt in $(seq 1 15); do
+            dead_letter=$(docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-consumer.sh \
+              --bootstrap-server kafka:9092 --topic order-topic.DLT \
+              --from-beginning --max-messages 1 --timeout-ms 1500 2>/dev/null || true)
+            if [ "$dead_letter" = '{not-json' ]; then
+              break
+            fi
+            sleep 1
+          done
+          test "$dead_letter" = '{not-json'
+          echo "Malformed lab event reached the dedicated Kafka dead-letter topic."
 
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh

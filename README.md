@@ -202,3 +202,9 @@ Migration V6 adds a PostgreSQL trigger preventing ordinary `UPDATE` and `DELETE`
 ### Terminal treatment state integrity
 
 The direct `ProcessService.cancelAppointment` and `completeAppointment` operations now reject invalid terminal-state changes. A completed or already-canceled treatment cannot be canceled again, and only a confirmed treatment can be marked complete through the direct completion operation. Both operations are transactional so that persistence and active Camunda instance deletion participate in a single service boundary. These internal lifecycle operations are not exposed as new public API endpoints; patient response rejection remains handled by its existing BPMN flow.
+
+### Laboratory Kafka failure policy
+
+The order producer explicitly requires all broker acknowledgements and enables Kafka producer idempotence. Previously committed `QUEUED` orders are retried by the scheduled publisher after failed sends; an interrupted publisher retains its thread interrupt status and leaves the durable order pending. This does not eliminate duplicates across producer restarts, so the existing persisted order ID and consumer state checks remain mandatory.
+
+The laboratory consumer now uses a bounded error policy: three retries at one-second intervals for retryable failures, then sends the original record to `order-topic.DLT`. Invalid payloads and other `IllegalArgumentException` failures bypass retries and go directly to that topic. Provision `order-topic.DLT` with at least as many partitions as `order-topic` and monitor it operationally. Dead-letter records require manual inspection and an explicitly controlled replay procedure; automatic reconciliation and production monitoring are not implemented. The CI Docker scenario provisions the topic and verifies that a malformed event is quarantined.

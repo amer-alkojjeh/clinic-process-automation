@@ -39,6 +39,10 @@ public class LabOrderPublisher {
                         new LabOrderEvent(order.getOrderId(), order.getTreatmentId(), order.getTreatmentType()));
                 kafka.send(TOPIC, order.getOrderId(), payload).get(10, TimeUnit.SECONDS);
                 workflow.acknowledgePublished(order.getOrderId());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("Lab request publisher interrupted for orderId={}", order.getOrderId(), e);
+                return;
             } catch (Exception e) {
                 // Keep the durable row QUEUED; the next scheduled cycle retries.
                 // An acknowledged message can be delivered twice on crash/retry.
