@@ -3,6 +3,7 @@ package io.camunda.client.clinic.controller;
 import io.camunda.client.clinic.config.ClinicStaffPrincipal;
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.ClinicInvoiceView;
 import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
 import io.camunda.client.clinic.dto.Treatment;
 import io.camunda.client.clinic.dto.User;
@@ -99,6 +100,33 @@ public class UserController {
                 .onErrorResume(error -> {
                     LOG.warn("Could not reopen patient treatment {}: {}", treatmentId, error.getMessage());
                     redirectAttributes.addFlashAttribute("historyError", "Treatment could not be opened.");
+                    return Mono.just("redirect:/dashboard");
+                });
+    }
+
+    @GetMapping("/treatments/{treatmentId}/invoice")
+    public Mono<String> checkoutDraft(
+            @org.springframework.web.bind.annotation.PathVariable Long treatmentId,
+            HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) return Mono.just("redirect:/login");
+
+        return userService.getCheckoutDraft(treatmentId, user.getId())
+                .map(response -> {
+                    ClinicInvoiceView draft = response.getBody();
+                    if (draft == null) {
+                        redirectAttributes.addFlashAttribute("historyError",
+                                "The checkout draft is not available yet.");
+                        return "redirect:/dashboard";
+                    }
+                    model.addAttribute("invoice", draft);
+                    return "checkout-draft";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load checkout draft for treatment {}: {}",
+                            treatmentId, error.getMessage());
+                    redirectAttributes.addFlashAttribute("historyError",
+                            "The checkout draft is not available yet.");
                     return Mono.just("redirect:/dashboard");
                 });
     }

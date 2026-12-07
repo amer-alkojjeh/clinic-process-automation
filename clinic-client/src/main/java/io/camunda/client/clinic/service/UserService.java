@@ -2,6 +2,7 @@ package io.camunda.client.clinic.service;
 
 import io.camunda.client.clinic.dto.ApiResponse;
 import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.ClinicInvoiceView;
 import io.camunda.client.clinic.dto.ClinicStaffAccountView;
 import io.camunda.client.clinic.dto.ClinicStaffCreateRequest;
 import io.camunda.client.clinic.dto.ProcessTask;
@@ -145,6 +146,13 @@ public class UserService {
                         .queryParam("userId", userId).build())
                 .retrieve()
                 .toEntity(new ParameterizedTypeReference<List<Treatment>>() {});
+    }
+
+    public Mono<ResponseEntity<ClinicInvoiceView>> getCheckoutDraft(Long treatmentId, Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}/invoice")
+                        .queryParam("userId", userId).build(treatmentId))
+                .retrieve().toEntity(ClinicInvoiceView.class);
     }
 
     public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {

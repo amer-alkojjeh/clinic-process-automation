@@ -94,7 +94,13 @@
                                 <td th:text="${treatment.type}">Treatment</td>
                                 <td th:text="${treatment.date}">Date</td>
                                 <td th:text="${treatment.status}">Status</td>
-                                <td><a th:href="@{/treatments/{id}(id=${treatment.id})}">Open request</a></td>
+                                <td>
+                                    <a th:href="@{/treatments/{id}(id=${treatment.id})}">Open request</a>
+                                    <a th:if="${treatment.status != null and treatment.status.name() == 'COMPLETED'}"
+                                       th:href="@{/treatments/{id}/invoice(id=${treatment.id})}">
+                                        Checkout draft
+                                    </a>
+                                </td>
                             </tr>
                         </tbody>
                     </table>

@@ -40,6 +40,11 @@
                     <div class="container-login100-form-btn">
                         <a class="login100-form-btn" th:href="@{/treatmentStatus}">Check request status</a>
                     </div>
+                    <div class="container-login100-form-btn" th:if="${status == 'COMPLETED'}">
+                        <a class="login100-form-btn" th:href="@{/treatments/{id}/invoice(id=${tid})}">
+                            View checkout draft
+                        </a>
+                    </div>
                     <div class="container-login100-form-btn" th:if="${status == 'CONFIRMED'}">
                         <a class="login100-form-btn" th:href="@{/feedback}">Provide feedback</a>
                     </div>

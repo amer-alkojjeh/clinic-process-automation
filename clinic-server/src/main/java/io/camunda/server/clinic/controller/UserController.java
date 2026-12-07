@@ -6,6 +6,7 @@ import io.camunda.server.clinic.service.PasswordService;
 import io.camunda.server.clinic.service.ClinicAuditService;
 import io.camunda.server.clinic.dto.ClinicStaffAccount;
 import io.camunda.server.clinic.service.ProcessService;
+import io.camunda.server.clinic.service.ClinicInvoiceService;
 import io.camunda.server.clinic.validation.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.camunda.bpm.engine.task.Task;
@@ -24,13 +25,16 @@ public class UserController {
     private final UserRepository userRepository;
     private final PasswordService passwordService;
     private final ClinicAuditService auditService;
+    private final ClinicInvoiceService invoiceService;
 
     public UserController(ProcessService processService, UserRepository userRepository,
-                          PasswordService passwordService, ClinicAuditService auditService) {
+                          PasswordService passwordService, ClinicAuditService auditService,
+                          ClinicInvoiceService invoiceService) {
         this.processService = processService;
         this.userRepository = userRepository;
         this.passwordService = passwordService;
         this.auditService = auditService;
+        this.invoiceService = invoiceService;
     }
 
     @Transactional
@@ -106,6 +110,15 @@ public class UserController {
     @GetMapping("/treatments/{treatmentId}")
     public ResponseEntity<Treatment> getTreatment(@PathVariable Long treatmentId, @RequestParam Long userId) {
         return ResponseEntity.ok(processService.getTreatmentForUser(treatmentId, userId));
+    }
+
+    @GetMapping("/treatments/{treatmentId}/invoice")
+    public ResponseEntity<ClinicInvoiceView> getPatientInvoice(
+            @PathVariable Long treatmentId, @RequestParam Long userId) {
+        return invoiceService.findForPatient(treatmentId, userId)
+                .map(ClinicInvoiceView::from)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/treatments/{treatmentId}/feedback-availability")
