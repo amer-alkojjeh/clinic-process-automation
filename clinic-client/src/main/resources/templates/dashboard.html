@@ -30,7 +30,7 @@
                 <img src="img01.png" alt="IMG">
             </div>
 
-            <form action="sendRequest" class="login100-form validate-form"  method="post">
+            <form th:action="@{/sendRequest}" class="login100-form validate-form"  method="post">
 					<span class="login100-form-title">
 						Treatment request
 					</span>
@@ -76,6 +76,9 @@
                         Request treatment
                     </button>
                 </div>
+            </form>
+            <form th:action="@{/logout}" method="post" class="patient-logout">
+                <button type="submit">Sign out</button>
             </form>
 
             <section class="patient-history" aria-labelledby="history-heading" th:if="${treatments != null}">

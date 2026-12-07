@@ -21,7 +21,9 @@
     <h1>Clinic staff sign in</h1>
     <p>Sign in to review incoming treatment requests and manage clinic decisions.</p>
     <p class="error" th:if="${error}" th:text="${error}"></p>
-    <form th:action="@{/clinic/login}" method="post">
+    <p class="error" th:if="${param.error}">Invalid clinic staff credentials.</p>
+    <p th:if="${param.logout}">You have signed out.</p>
+    <form th:action="@{/loginUser}" method="post">
         <label for="username">Username</label>
         <input id="username" name="username" type="text" autocomplete="username" required>
         <label for="password">Password</label>

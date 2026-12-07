@@ -30,13 +30,15 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 
-				<form action = "loginUser" class="login100-form validate-form"  method="post" modelAttribute="client">
-					<span class="login100-form-title">
+				<form th:action="@{/loginUser}" class="login100-form validate-form"  method="post" modelAttribute="client">
+					<p th:if="${param.error}" style="color:#a12626">Invalid email or password.</p>
+                    <p th:if="${param.logout}" style="color:#2457a6">You have signed out.</p>
+                    <span class="login100-form-title">
 						User Login
 					</span>
 
 					<div class="wrap-input100 validate-input" data-validate = "Valid email is required: ex@abc.xyz">
-						<input class="input100" type="email" name="email" placeholder="Email address" id="email" required aria-label="Email address">
+						<input class="input100" type="email" name="username" placeholder="Email address" id="email" required aria-label="Email address">
 						<span class="focus-input100"></span>
 						<span class="symbol-input100">
 							<i class="fa fa-envelope" aria-hidden="true"></i>
