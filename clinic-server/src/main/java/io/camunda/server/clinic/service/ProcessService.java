@@ -85,7 +85,7 @@ public class ProcessService {
         Map<String, Object> clinicVariables = new HashMap<>(variables);
         clinicVariables.put("patientProcessInstanceId", patientProcess.getId());
         ProcessInstance clinicProcess = runtimeService.startProcessInstanceByMessage(
-                "Message_38vouof", String.valueOf(treatment.getId()), clinicVariables);
+                "ClinicTreatmentRequest", String.valueOf(treatment.getId()), clinicVariables);
 
         runtimeService.setVariable(patientProcess.getId(), "clinicProcessInstanceId", clinicProcess.getId());
         treatment.setPatientProcessInstanceId(patientProcess.getId());
@@ -192,7 +192,7 @@ public class ProcessService {
         }
 
         if (Boolean.TRUE.equals(confirmationValue)) {
-            runtimeService.createMessageCorrelation("Message_2tifnnq")
+            runtimeService.createMessageCorrelation("PatientConfirmationResponse")
                     .processInstanceId(patientProcessId)
                     .setVariables(variables)
                     .correlate();

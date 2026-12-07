@@ -58,7 +58,7 @@
       <bpmn:outgoing>SequenceFlow_1kmn9dl</bpmn:outgoing>
       <bpmn:outgoing>SequenceFlow_0hm083p</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="Task_0trr3ws" name="Notify clinic: alteration accepted" camunda:delegateExpression="${sendPatientDecision}">
+    <bpmn:serviceTask id="Task_0trr3ws" name="Notify clinic: patient accepted" camunda:delegateExpression="${sendPatientDecision}">
       <bpmn:incoming>SequenceFlow_1kmn9dl</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1slw0i1</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -70,7 +70,7 @@
     <bpmn:endEvent id="EndEvent_08xqtey">
       <bpmn:incoming>SequenceFlow_038xvst</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="Task_0xhqmfi" name="Notify clinic: alteration declined" camunda:delegateExpression="${sendPatientDecision}">
+    <bpmn:serviceTask id="Task_0xhqmfi" name="Notify clinic: patient declined" camunda:delegateExpression="${sendPatientDecision}">
       <bpmn:incoming>SequenceFlow_0hm083p</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1ry3gjs</bpmn:outgoing>
     </bpmn:serviceTask>
