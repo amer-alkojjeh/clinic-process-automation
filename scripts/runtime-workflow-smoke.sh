@@ -139,8 +139,8 @@ assert_clinic_audit_event() {
 }
 
 applied_migrations=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2','3','4') AND success=true;" | tr -d '[:space:]')
-test "$applied_migrations" = "4"
+  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6') AND success=true;" | tr -d '[:space:]')
+test "$applied_migrations" = "6"
 echo "Versioned Flyway migrations and actor enforcement verified."
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
@@ -184,6 +184,24 @@ CI_STAFF_ID=$(cat /tmp/clinic-ci-staff-id)
 test -n "$CI_STAFF_ID"
 assert_clinic_audit_event "STAFF_ACCOUNT_CREATED" "CLINIC_STAFF" "$CI_STAFF_ID" "$CLINIC_AUDIT_ACTOR_ID"
 echo "New staff account persisted in PostgreSQL with an attributed audit event."
+
+# The application DB role may append audit records, but ordinary UPDATE and
+# DELETE operations must be rejected by the database trigger.
+audit_row_id=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT id FROM clinic_audit_events WHERE action='STAFF_ACCOUNT_CREATED' AND target_id=$CI_STAFF_ID;" | tr -d '[:space:]')
+test -n "$audit_row_id"
+if docker compose exec -T postgres psql -v ON_ERROR_STOP=1 \
+    -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -c "UPDATE clinic_audit_events SET outcome='FAILED' WHERE id=$audit_row_id;" >/dev/null 2>&1; then
+  echo "Audit event was unexpectedly updateable"; exit 1
+fi
+if docker compose exec -T postgres psql -v ON_ERROR_STOP=1 \
+    -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -c "DELETE FROM clinic_audit_events WHERE id=$audit_row_id;" >/dev/null 2>&1; then
+  echo "Audit event was unexpectedly deletable"; exit 1
+fi
+assert_clinic_audit_event "STAFF_ACCOUNT_CREATED" "CLINIC_STAFF" "$CI_STAFF_ID" "$CLINIC_AUDIT_ACTOR_ID"
+echo "Database audit mutation protection verified."
 
 staff_auth_payload=$(printf '{"username":"%s","password":"%s"}' "$CI_STAFF_USERNAME" "$CI_STAFF_PASSWORD")
 staff_auth_response=$(curl --silent --show-error -H "Content-Type: application/json" --data "$staff_auth_payload" \

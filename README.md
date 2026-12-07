@@ -192,3 +192,9 @@ The following parts still require implementation or a separate production design
 ### Demonstration checkout configuration
 
 `CLINIC_DEMO_BASE_PRICE` (default `30.00`), `CLINIC_DEMO_DISCOUNT_RATE` (default `0.10`), and `CLINIC_DEMO_CURRENCY` (default `USD`) control the **simulation only**. USD is an explicit demo interpretation of the original `$` label, not a confirmed business currency. Invoices remain `DRAFT`: they are provisional checkout summaries with no tax, legal issuance, payment, refund, or collection behavior. Define the actual clinic's services, currencies, tax treatment, and price approvals before adding issued invoices or payments.
+
+### Staff identity assertions and audit integrity
+
+The authenticated clinic-client service signs staff action requests with HMAC-SHA256 using `CLINIC_STAFF_ASSERTION_SECRET`, distinct from `CLINIC_INTERNAL_TOKEN`. Signatures bind staff ID, Unix timestamp (seconds), HTTP method, and absolute request path; they expire after 120 seconds (with 30 seconds accepted clock skew). Plain `X-Clinic-Staff-Id` requests are rejected even with a valid internal token, and the backend revalidates the staff member's enabled state and role against PostgreSQL. Rotate both credentials and use a managed secrets mechanism outside local development.
+
+Migration V6 adds a PostgreSQL trigger preventing ordinary `UPDATE` and `DELETE` operations against existing `clinic_audit_events`. This is a defence against accidental or normal application-level mutation, **not immutable external storage**: the development database owner or a privileged administrator can disable triggers. A production audit system still needs restricted DB privileges, off-host export, access monitoring, retention rules, and a tamper-evident store. The signed staff assertion is scoped to the current request method/path but can be replayed within its validity window if captured; HTTPS and independent service credentials are required.

@@ -52,7 +52,7 @@ fi
 
 versions=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -tAc "SELECT string_agg(coalesce(version,'NULL'), ',' ORDER BY installed_rank) FROM public.flyway_schema_history WHERE success=true;" | tr -d '[:space:]')
-test "$versions" = "0,1,2,3,4,5" || { echo "Unexpected migrated schema history: $versions"; exit 1; }
+test "$versions" = "0,1,2,3,4,5,6" || { echo "Unexpected migrated schema history: $versions"; exit 1; }
 
 test "$before_users" = "$(db_count users)"
 test "$before_treatments" = "$(db_count treatment)"
