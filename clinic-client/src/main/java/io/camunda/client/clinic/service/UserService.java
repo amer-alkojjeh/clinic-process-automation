@@ -1,22 +1,98 @@
-# Local Docker Compose configuration only.
-# These credentials are for development and must be changed before any shared deployment.
+package io.camunda.client.clinic.service;
 
-POSTGRES_USER=clinic
-POSTGRES_PASSWORD=change-me-local-only
-POSTGRES_DB=clinicdb
-JDBC_URL=jdbc:postgresql://postgres:5432/clinicdb
-POSTGRES_PORT=5432
+import io.camunda.client.clinic.dto.ApiResponse;
+import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.ProcessTask;
+import io.camunda.client.clinic.dto.Treatment;
+import io.camunda.client.clinic.dto.User;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
-CAMUNDA_USER=demo
-CAMUNDA_PASSWORD=change-me-local-only
+import java.util.List;
+import java.util.Map;
 
-SERVER_PORT=8080
-CLIENT_PORT=8081
-SERVER_BASE_URL=http://clinic-server:8080
+@Service
+public class UserService {
 
-# Address used by the Spring Boot server inside the Compose network.
-KAFKA_BOOTSTRAP_SERVERS_LOCAL=kafka:9092
+    private final WebClient webClient;
 
-# Local-only clinic staff login for the clinic-client interface.
-CLINIC_STAFF_USERNAME=clinic
-CLINIC_STAFF_PASSWORD=change-me-local-only
+    public UserService(WebClient webClient) {
+        this.webClient = webClient;
+    }
+
+    public Mono<ResponseEntity<User>> registerUser(User user) {
+        return webClient.post().uri("/client/register").bodyValue(user).retrieve().toEntity(User.class);
+    }
+
+    public Mono<Boolean> authenticateUser(User user) {
+        return webClient.post().uri("/client/authenticate").bodyValue(user).retrieve()
+                .bodyToMono(Boolean.class).defaultIfEmpty(false);
+    }
+
+    public Mono<ResponseEntity<ApiResponse<User>>> loginUser(User user) {
+        return webClient.post().uri("/client/login").bodyValue(user).retrieve()
+                .toEntity(new ParameterizedTypeReference<ApiResponse<User>>() {});
+    }
+
+    public Mono<ResponseEntity<ApiResponse<ProcessTask>>> getTaskInfo(String processInstanceId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/task")
+                        .queryParam("processInstanceId", processInstanceId).build())
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<ApiResponse<ProcessTask>>() {});
+    }
+
+    public Mono<ResponseEntity<ApiResponse<Treatment>>> requestTreatment(Treatment treatment) {
+        return webClient.post().uri("/client/request-treatment").bodyValue(treatment).retrieve()
+                .toEntity(new ParameterizedTypeReference<ApiResponse<Treatment>>() {});
+    }
+
+    public Mono<ResponseEntity<List<ClinicTreatmentView>>> getClinicQueue() {
+        return webClient.get().uri("/client/clinic/treatments")
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<List<ClinicTreatmentView>>() {});
+    }
+
+    public Mono<ResponseEntity<ClinicTreatmentView>> getClinicTreatment(Long treatmentId) {
+        return webClient.get().uri("/client/clinic/treatments/{treatmentId}", treatmentId)
+                .retrieve()
+                .toEntity(ClinicTreatmentView.class);
+    }
+
+    public Mono<ResponseEntity<Treatment>> reviewClinicRequest(Long treatmentId, boolean approved) {
+        return webClient.post().uri("/client/treatments/{treatmentId}/clinic-review", treatmentId)
+                .bodyValue(Map.of("approved", approved))
+                .retrieve()
+                .toEntity(Treatment.class);
+    }
+
+    public Mono<ResponseEntity<Treatment>> completeClinicDecision(
+            Long treatmentId, String proposedDate, String proposedTime, String comments) {
+        return webClient.post().uri("/client/treatments/{treatmentId}/clinic-decision", treatmentId)
+                .bodyValue(Map.of(
+                        "proposedDate", proposedDate == null ? "" : proposedDate,
+                        "proposedTime", proposedTime == null ? "" : proposedTime,
+                        "comments", comments == null ? "" : comments
+                ))
+                .retrieve()
+                .toEntity(Treatment.class);
+    }
+
+    public Mono<ResponseEntity<Treatment>> getTreatment(Long treatmentId, Long userId) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/client/treatments/{treatmentId}")
+                        .queryParam("userId", userId).build(treatmentId))
+                .retrieve()
+                .toEntity(Treatment.class);
+    }
+
+    public Mono<ResponseEntity<Treatment>> respondToTreatment(Long treatmentId, Long userId, boolean accepted) {
+        return webClient.post().uri("/client/treatments/{treatmentId}/patient-response", treatmentId)
+                .bodyValue(Map.of("userId", userId, "accepted", accepted))
+                .retrieve()
+                .toEntity(Treatment.class);
+    }
+}

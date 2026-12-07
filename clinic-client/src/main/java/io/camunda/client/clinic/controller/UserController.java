@@ -1,6 +1,366 @@
-server.port=${CLIENT_PORT}
-server.base.url=${SERVER_BASE_URL}
-debug=false
-logging.level.org.springframework.web=INFO
-clinic.staff.username=${CLINIC_STAFF_USERNAME}
-clinic.staff.password=${CLINIC_STAFF_PASSWORD}
+package io.camunda.client.clinic.controller;
+
+import io.camunda.client.clinic.dto.ApiResponse;
+import io.camunda.client.clinic.dto.ClinicTreatmentView;
+import io.camunda.client.clinic.dto.Treatment;
+import io.camunda.client.clinic.dto.User;
+import io.camunda.client.clinic.service.UserService;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import reactor.core.publisher.Mono;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Date;
+import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+
+@Controller
+public class UserController {
+
+    private static final Logger LOG = LoggerFactory.getLogger(UserController.class);
+    private final UserService userService;
+    private final String clinicStaffUsername;
+    private final String clinicStaffPassword;
+
+    public UserController(
+            UserService userService,
+            @Value("${clinic.staff.username}") String clinicStaffUsername,
+            @Value("${clinic.staff.password}") String clinicStaffPassword) {
+        this.userService = userService;
+        this.clinicStaffUsername = clinicStaffUsername;
+        this.clinicStaffPassword = clinicStaffPassword;
+    }
+
+    @GetMapping("/register")
+    public String showRegisterPage() { return "register"; }
+
+    @GetMapping("/login")
+    public String login() { return "index"; }
+
+    @GetMapping("/")
+    public String index() { return "index"; }
+
+    @GetMapping("/dashboard")
+    public Mono<String> dashboard(HttpSession session, Model model) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            model.addAttribute("error", "User not found. Please log in.");
+            return Mono.just("redirect:/login");
+        }
+        model.addAttribute("userId", user.getId());
+        return Mono.just("dashboard");
+    }
+
+    @GetMapping("/treatmentSent")
+    public Mono<String> treatmentSentPage(HttpSession session, Model model) {
+        Treatment treatment = (Treatment) session.getAttribute("treatment");
+        User user = (User) session.getAttribute("user");
+        if (treatment == null || user == null) {
+            model.addAttribute("error", "No treatment or user information found.");
+            return Mono.just("redirect:/dashboard");
+        }
+        addTreatmentDetails(model, user, treatment);
+        model.addAttribute("statusMessage", statusMessage(treatment));
+        return Mono.just("treatmentSent");
+    }
+
+    @GetMapping("/treatmentStatus")
+    public Mono<String> treatmentStatus(HttpSession session, Model model) {
+        Treatment current = (Treatment) session.getAttribute("treatment");
+        User user = (User) session.getAttribute("user");
+        if (current == null || current.getId() == null || user == null) {
+            model.addAttribute("error", "No active treatment request was found.");
+            return Mono.just("redirect:/dashboard");
+        }
+
+        return userService.getTreatment(current.getId(), user.getId())
+                .map(response -> {
+                    Treatment updated = response.getBody();
+                    if (updated == null) {
+                        model.addAttribute("statusMessage", "The treatment status is currently unavailable.");
+                        return "treatmentSent";
+                    }
+                    session.setAttribute("treatment", updated);
+                    addTreatmentDetails(model, user, updated);
+
+                    if (updated.getStatus() == Treatment.AppointmentStatus.AWAITING_PATIENT_RESPONSE) {
+                        if (updated.isClinicConfirmed()) {
+                            model.addAttribute("date", updated.getDate());
+                            model.addAttribute("time", updated.getTime());
+                            return "confirmation";
+                        }
+                        model.addAttribute("date", updated.getProposedDate());
+                        model.addAttribute("time", updated.getProposedTime());
+                        model.addAttribute("comment", updated.getClinicComments());
+                        return "alteration";
+                    }
+
+                    model.addAttribute("statusMessage", statusMessage(updated));
+                    return "treatmentSent";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not refresh treatment status: {}", error.getMessage());
+                    model.addAttribute("statusMessage", "The latest status could not be loaded. Please try again.");
+                    return Mono.just("treatmentSent");
+                });
+    }
+
+    @PostMapping("/registerUser")
+    public Mono<String> registerUser(@ModelAttribute User user, RedirectAttributes redirectAttributes) {
+        return userService.registerUser(user)
+                .map(savedUser -> "redirect:/login")
+                .onErrorResume(error -> {
+                    redirectAttributes.addFlashAttribute("error", "Registration failed");
+                    return Mono.just("redirect:/register");
+                });
+    }
+
+    @PostMapping("/loginUser")
+    public Mono<String> loginUser(@RequestParam String email, @RequestParam String password,
+                                  Model model, HttpSession session) {
+        User user = new User(email, password);
+        return userService.loginUser(user)
+                .flatMap(response -> {
+                    if (response.getStatusCode() != HttpStatus.OK || response.getBody() == null) {
+                        model.addAttribute("error", "Login failed: User not authenticated");
+                        return Mono.just("redirect:/login");
+                    }
+                    ApiResponse<User> apiResponse = response.getBody();
+                    session.setAttribute("user", apiResponse.getData());
+                    LOG.debug("Patient process instance ID: {}", apiResponse.getProcessInstanceId());
+                    return Mono.just("redirect:/dashboard");
+                })
+                .onErrorResume(ex -> {
+                    model.addAttribute("message", "Login service unavailable. Please try again later.");
+                    return Mono.just("redirect:/login");
+                });
+    }
+
+    @PostMapping("/sendRequest")
+    public Mono<String> requestSent(@RequestParam("type") String type, @RequestParam("date") String date,
+                                    @RequestParam("time") String time, @RequestParam("note") String note,
+                                    Model model, RedirectAttributes redirectAttributes, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            model.addAttribute("message", "User not found. Please log in.");
+            return Mono.just("redirect:/login");
+        }
+
+        Date parsedDate = Date.valueOf(LocalDate.parse(date, DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+        Time parsedTime = Time.valueOf(LocalTime.parse(time, DateTimeFormatter.ofPattern("HH:mm")));
+        Treatment treatment = new Treatment(user.getId(), type, parsedDate, parsedTime, note,
+                Treatment.AppointmentStatus.ACTIVE);
+
+        return userService.requestTreatment(treatment)
+                .map(response -> {
+                    ApiResponse<Treatment> apiResponse = response.getBody();
+                    if (apiResponse == null || apiResponse.getData() == null) {
+                        throw new IllegalStateException("The backend did not return the saved treatment");
+                    }
+                    session.setAttribute("treatment", apiResponse.getData());
+                    return "redirect:/treatmentSent";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Treatment request failed: {}", error.getMessage());
+                    model.addAttribute("message", "Treatment request failed: " + error.getMessage());
+                    redirectAttributes.addFlashAttribute("userId", user.getId());
+                    return Mono.just("redirect:/dashboard");
+                });
+    }
+
+    @PostMapping("/respondToTreatment")
+    public Mono<String> respondToTreatment(@RequestParam("accepted") boolean accepted,
+                                            HttpSession session, Model model) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            model.addAttribute("error", "Please log in to respond to the treatment request.");
+            return Mono.just("redirect:/login");
+        }
+        Treatment treatment = (Treatment) session.getAttribute("treatment");
+        if (treatment == null || treatment.getId() == null) {
+            model.addAttribute("error", "No treatment request was found.");
+            return Mono.just("redirect:/dashboard");
+        }
+
+        return userService.respondToTreatment(treatment.getId(), user.getId(), accepted)
+                .flatMap(response -> userService.getTreatment(treatment.getId(), user.getId()))
+                .map(response -> {
+                    if (response.getBody() != null) {
+                        session.setAttribute("treatment", response.getBody());
+                    }
+                    return "redirect:/treatmentStatus";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Patient response failed: {}", error.getMessage());
+                    model.addAttribute("message", "Your response could not be submitted: " + error.getMessage());
+                    return Mono.just("redirect:/treatmentStatus");
+                });
+    }
+
+
+    @GetMapping("/clinic/login")
+    public String clinicLoginPage() {
+        return "clinic-login";
+    }
+
+    @PostMapping("/clinic/login")
+    public String clinicLogin(
+            @RequestParam String username,
+            @RequestParam String password,
+            HttpSession session,
+            Model model) {
+
+        if (!constantTimeEquals(clinicStaffUsername, username)
+                || !constantTimeEquals(clinicStaffPassword, password)) {
+            session.removeAttribute("clinicStaffAuthenticated");
+            model.addAttribute("error", "Invalid clinic staff credentials.");
+            return "clinic-login";
+        }
+
+        session.changeSessionId();
+        session.setAttribute("clinicStaffAuthenticated", Boolean.TRUE);
+        return "redirect:/clinic/dashboard";
+    }
+
+    @PostMapping("/clinic/logout")
+    public String clinicLogout(HttpSession session) {
+        session.removeAttribute("clinicStaffAuthenticated");
+        return "redirect:/clinic/login";
+    }
+
+    @GetMapping("/clinic/dashboard")
+    public Mono<String> clinicDashboard(HttpSession session, Model model) {
+        if (!isClinicStaff(session)) {
+            return Mono.just("redirect:/clinic/login");
+        }
+
+        return userService.getClinicQueue()
+                .map(response -> {
+                    model.addAttribute("treatments", response.getBody());
+                    return "clinic-dashboard";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load clinic queue: {}", error.getMessage());
+                    model.addAttribute("error", "The clinic queue could not be loaded. Please try again.");
+                    return Mono.just("clinic-dashboard");
+                });
+    }
+
+    @GetMapping("/clinic/treatments/{treatmentId}")
+    public Mono<String> clinicTreatment(
+            @org.springframework.web.bind.annotation.PathVariable Long treatmentId,
+            HttpSession session,
+            Model model) {
+        if (!isClinicStaff(session)) {
+            return Mono.just("redirect:/clinic/login");
+        }
+
+        return userService.getClinicTreatment(treatmentId)
+                .map(response -> {
+                    ClinicTreatmentView treatment = response.getBody();
+                    if (treatment == null) {
+                        model.addAttribute("error", "Treatment not found.");
+                        return "redirect:/clinic/dashboard";
+                    }
+                    model.addAttribute("treatment", treatment);
+                    return "clinic-treatment";
+                })
+                .onErrorResume(error -> {
+                    LOG.warn("Could not load clinic treatment {}: {}", treatmentId, error.getMessage());
+                    model.addAttribute("error", "Treatment details could not be loaded.");
+                    return Mono.just("redirect:/clinic/dashboard");
+                });
+    }
+
+    @PostMapping("/clinic/treatments/{treatmentId}/review")
+    public Mono<String> clinicReview(
+            @org.springframework.web.bind.annotation.PathVariable Long treatmentId,
+            @RequestParam boolean approved,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        if (!isClinicStaff(session)) {
+            return Mono.just("redirect:/clinic/login");
+        }
+
+        return userService.reviewClinicRequest(treatmentId, approved)
+                .map(response -> "redirect:/clinic/treatments/" + treatmentId)
+                .onErrorResume(error -> {
+                    LOG.warn("Clinic review failed for treatment {}: {}", treatmentId, error.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "The clinic review could not be saved: " + error.getMessage());
+                    return Mono.just("redirect:/clinic/treatments/" + treatmentId);
+                });
+    }
+
+    @PostMapping("/clinic/treatments/{treatmentId}/decision")
+    public Mono<String> clinicDecision(
+            @org.springframework.web.bind.annotation.PathVariable Long treatmentId,
+            @RequestParam(required = false) String proposedDate,
+            @RequestParam(required = false) String proposedTime,
+            @RequestParam(required = false) String comments,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        if (!isClinicStaff(session)) {
+            return Mono.just("redirect:/clinic/login");
+        }
+
+        return userService.completeClinicDecision(treatmentId, proposedDate, proposedTime, comments)
+                .map(response -> "redirect:/clinic/dashboard")
+                .onErrorResume(error -> {
+                    LOG.warn("Clinic decision failed for treatment {}: {}", treatmentId, error.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "The clinic decision could not be saved: " + error.getMessage());
+                    return Mono.just("redirect:/clinic/treatments/" + treatmentId);
+                });
+    }
+
+    private boolean isClinicStaff(HttpSession session) {
+        return Boolean.TRUE.equals(session.getAttribute("clinicStaffAuthenticated"));
+    }
+
+    private boolean constantTimeEquals(String expected, String supplied) {
+        if (expected == null || supplied == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                supplied.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    private void addTreatmentDetails(Model model, User user, Treatment treatment) {
+        model.addAttribute("userName", user.getUserName());
+        model.addAttribute("userId", user.getId());
+        model.addAttribute("tid", treatment.getId());
+        model.addAttribute("id", treatment.getUserId());
+        model.addAttribute("type", treatment.getType());
+        model.addAttribute("date", treatment.getDate());
+        model.addAttribute("time", treatment.getTime());
+        model.addAttribute("notes", treatment.getNotes());
+        model.addAttribute("note", treatment.getNotes());
+        model.addAttribute("comment", treatment.getClinicComments());
+    }
+
+    private String statusMessage(Treatment treatment) {
+        if (treatment.getStatus() == null) return "Your request has been submitted.";
+        return switch (treatment.getStatus()) {
+            case ACTIVE -> "Your request has been submitted and is awaiting clinic review.";
+            case AWAITING_CLINIC_DECISION -> "The clinic is preparing its decision.";
+            case AWAITING_PATIENT_RESPONSE -> "The clinic has responded. Please review the proposed appointment.";
+            case CONFIRMED -> "You accepted the appointment. It is confirmed.";
+            case CANCELED -> "The appointment request was declined or canceled.";
+            case COMPLETED -> "The appointment workflow has been completed.";
+        };
+    }
+}
