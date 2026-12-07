@@ -29,8 +29,8 @@ public class ClinicAuthenticationProvider implements AuthenticationProvider {
 
     public ClinicAuthenticationProvider(
             UserService userService,
-            @Value("\${clinic.staff.username}") String clinicStaffUsername,
-            @Value("\${clinic.staff.password}") String clinicStaffPassword) {
+            @Value("${clinic.staff.username}") String clinicStaffUsername,
+            @Value("${clinic.staff.password}") String clinicStaffPassword) {
         this.userService = userService;
         this.clinicStaffUsername = clinicStaffUsername;
         this.clinicStaffPassword = clinicStaffPassword;
