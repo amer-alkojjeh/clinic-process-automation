@@ -444,11 +444,11 @@
       <bpmn:outgoing>SequenceFlow_0qulvv8</bpmn:outgoing>
       <bpmn:messageEventDefinition messageRef="Message_1cdtr5b" />
     </bpmn:startEvent>
-    <bpmn:manualTask id="Task_15wkk8c" name="design dental product">
+    <bpmn:manualTask id="Task_15wkk8c" name="Demonstration design (automatic pass-through)">
       <bpmn:incoming>SequenceFlow_0qulvv8</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_0jno45u</bpmn:outgoing>
     </bpmn:manualTask>
-    <bpmn:serviceTask id="Task_0rk8z1b" name="send product" camunda:class="io.camunda.server.clinic.delegate.SendProducts">
+    <bpmn:serviceTask id="Task_0rk8z1b" name="Record simulated lab workflow completion" camunda:delegateExpression="${labWorkflowCompletion}">
       <bpmn:incoming>SequenceFlow_0jno45u</bpmn:incoming>
       <bpmn:outgoing>SequenceFlow_1hlh4mv</bpmn:outgoing>
     </bpmn:serviceTask>
