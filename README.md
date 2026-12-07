@@ -82,7 +82,7 @@ The backend port is intended for internal service communication. The local Compo
 
 An order event on Kafka topic order-topic is consumed by LabOrderListener. The listener starts the laboratory process using the LabProcessStartMessage message.
 
-The current laboratory process demonstrates event-driven process initiation. Product fulfilment itself is still simulated.
+Special-treatment lab requests now create a durable `lab_orders` record with a stable order ID, treatment ID, and the original treatment-type description. No SKU or product catalogue is invented: `product_id` remains null. A scheduled publisher sends committed requests to Kafka with at-least-once semantics; the laboratory consumer validates the persisted request and deduplicates replayed events before triggering `lab_process`. The BPMN completion delegate records `LAB_WORKFLOW_COMPLETED`, **not** physical manufacturing, shipping, or delivery. The original process still loops after an order with `cancelled=true`; its business meaning requires a separate workflow-design decision. Product specification, vendor integration, delivery tracking, dead-letter handling, and production-grade messaging remain future work.
 
 ## Run locally
 
@@ -174,7 +174,7 @@ The following parts still require implementation or a separate production design
 - External email delivery is not implemented; SendEmail is currently a placeholder.
 - Feedback notification currently makes feedback available in the patient portal; it does not send an external email.
 - Checkout now persists **one provisional draft per treatment** when the BPMN checkout task executes. It snapshots a configurable demonstration unit price and discount, with `BigDecimal` monetary calculations (default: 30.00 USD less 10%, total 27.00 USD, preserving the original $30/10% example). There is no service-specific price list, tax calculation, invoice issuing, payment integration, or settlement; drafts are explicitly **not tax invoices** and never imply payment. Drafts are readable from the patient history after treatment completion; another patient's draft cannot be retrieved by that patient's identifier. Changing demo defaults does not rewrite saved drafts.
-- Product ordering currently uses a fixed product identifier, and SendProducts simulates fulfilment.
+- Lab orders have durable state and Kafka replay protection, but there is no approved product catalogue, SKU selection, physical manufacture, shipment confirmation or delivery tracking. A completed lab BPMN run is explicitly not proof of product fulfilment.
 - The repository does not currently contain Kubernetes manifests, Helm charts, Terraform infrastructure, or a Jenkins pipeline. A production cloud deployment remains a separate milestone.
 - Before handling real patient data, complete production hardening: SSO/MFA, managed secret rotation, audit logging, data-retention controls, HTTPS deployment, and a deployment-specific privacy/security review.
 

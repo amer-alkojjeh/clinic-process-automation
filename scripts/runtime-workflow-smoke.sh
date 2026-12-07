@@ -117,8 +117,8 @@ assert_clinic_audit_event() {
 }
 
 applied_migrations=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2','3') AND success=true;" | tr -d '[:space:]')
-test "$applied_migrations" = "3"
+  -tAc "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1','2','3','4') AND success=true;" | tr -d '[:space:]')
+test "$applied_migrations" = "4"
 echo "Versioned Flyway migrations and actor enforcement verified."
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)
@@ -299,6 +299,7 @@ assert_process_finished() {
 create_request() {
   local label="$1"
   local appointment_offset="${2:-+2 days}"
+  local treatment_type="${3:-Routine Check Up / Consultancy}"
   local request_datetime request_date request_time
   request_datetime=$(date -u -d "$appointment_offset" '+%F %H:%M')
   request_date="${request_datetime% *}"
@@ -323,7 +324,7 @@ create_request() {
   test "$invalid_status" = "401"
   assert_task "$patient_process_id" "treatment_request"
 
-  treatment_payload=$(printf '{"userId":%s,"type":"Routine Check Up / Consultancy","date":"%sT00:00:00.000Z","time":"%s:00","notes":"CI workflow test"}' "$user_id" "$request_date" "$request_time")
+  treatment_payload=$(printf '{"userId":%s,"type":"%s","date":"%sT00:00:00.000Z","time":"%s:00","notes":"CI workflow test"}' "$user_id" "$treatment_type" "$request_date" "$request_time")
   response=$(curl --fail --silent --show-error -H "Content-Type: application/json" --data "$treatment_payload" "$base_url/client/request-treatment")
 
   PATIENT_EMAIL="$email"
@@ -451,7 +452,21 @@ test "$cancelled_invoice_count" = "0"
 echo "Alteration rejection closed both correlated processes without generating a checkout draft."
 
 
-# Scenario 4: a routine appointment reaches the patient feedback user task and persists feedback.
+# Scenario 4: a real non-routine treatment reaches the Kafka laboratory request
+# through the existing BPMN special-treatment branch. Start its timer before the
+# routine feedback case so the two appointment timers can run concurrently.
+create_request "lab-special" "+3 minutes" "Teeth Whitening"
+assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
+post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":true}'
+assert_task "$CLINIC_PROCESS_ID" "Task_0lz8l9v"
+post_json "/client/treatments/$TREATMENT_ID/clinic-decision" '{"comments":"CI specialist workflow confirmation"}'
+post_json "/client/treatments/$TREATMENT_ID/patient-response" "{\"userId\":$USER_ID,\"accepted\":true}"
+assert_treatment_status "CONFIRMED"
+LAB_TREATMENT_ID="$TREATMENT_ID"
+LAB_CLINIC_PROCESS_ID="$CLINIC_PROCESS_ID"
+echo "Specialist treatment accepted; waiting for its BPMN timer and laboratory request."
+
+# Scenario 5: a routine appointment reaches the patient feedback user task and persists feedback.
 create_request "feedback" "+3 minutes"
 assert_task "$CLINIC_PROCESS_ID" "Task_0ted7la"
 post_json "/client/treatments/$TREATMENT_ID/clinic-review" '{"approved":true}'
@@ -529,6 +544,42 @@ patient_checkout_history=$(curl --fail --silent --show-error -b "$patient_cookie
 printf '%s' "$patient_checkout_history" | grep -Fq "/treatments/$TREATMENT_ID/invoice"
 
 echo "Feedback persisted once; checkout draft saved once, patient-owned and rendered in portal."
+
+# Assert durable order handling from the special-treatment BPMN path.
+lab_completed=false
+for attempt in $(seq 1 75); do
+  lab_state=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -tAc "SELECT status FROM lab_orders WHERE treatment_id=$LAB_TREATMENT_ID;" | tr -d '[:space:]')
+  if [ "$lab_state" = "LAB_WORKFLOW_COMPLETED" ]; then
+    lab_completed=true
+    break
+  fi
+  sleep 2
+done
+if [ "$lab_completed" != true ]; then
+  echo "Specialist lab order did not complete its simulated BPMN workflow: $lab_state"
+  docker compose logs --no-color clinic-server kafka
+  exit 1
+fi
+
+lab_order_record=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT order_id, treatment_type, COALESCE(product_id, '<unspecified>'), status, published_at IS NOT NULL, completed_at IS NOT NULL FROM lab_orders WHERE treatment_id=$LAB_TREATMENT_ID;" | tr -d '\r')
+printf '%s' "$lab_order_record" | python3 -c 'import sys; v=sys.stdin.read().strip().split("|"); assert len(v)==6 and v[1]=="Teeth Whitening" and v[2]=="<unspecified>" and v[3]=="LAB_WORKFLOW_COMPLETED" and v[4:]==["t","t"], v'
+LAB_ORDER_ID=$(printf '%s' "$lab_order_record" | cut -d '|' -f1)
+printf '%s' "$LAB_ORDER_ID" > /tmp/clinic-ci-lab-order-id
+printf '%s' "$LAB_TREATMENT_ID" > /tmp/clinic-ci-lab-treatment-id
+
+lab_order_count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT COUNT(*) FROM lab_orders WHERE treatment_id=$LAB_TREATMENT_ID;" | tr -d '[:space:]')
+test "$lab_order_count" = "1"
+
+lab_history=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" \
+  "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
+printf '%s' "$lab_history" | python3 -c 'import json,sys; items=json.load(sys.stdin); expected=sys.argv[1]; assert sum(x.get("value")==expected for x in items)==1, "Expected exactly one started lab process"' "$LAB_ORDER_ID"
+
+echo "Specialist BPMN order persisted once, dispatched via Kafka and completed in the laboratory process without claiming a physical shipment."
+
+
 
 clinic_dashboard_page=$(curl --fail --silent --show-error -b "$clinic_cookie_jar" "$client_url/clinic/dashboard")
 CLINIC_CSRF_TOKEN=$(printf '%s' "$clinic_dashboard_page" | csrf_token_from_html)

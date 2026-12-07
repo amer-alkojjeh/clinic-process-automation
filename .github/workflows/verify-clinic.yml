@@ -81,6 +81,7 @@ jobs:
           for attempt in $(seq 1 60); do
             if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then
               echo "Kafka is accepting client connections."
+              docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
               exit 0
             fi
             sleep 2
@@ -127,36 +128,31 @@ jobs:
       - name: Exercise correlated patient and clinic workflows
         run: bash scripts/runtime-workflow-smoke.sh
 
-      - name: Exercise Kafka-to-laboratory process correlation
+      - name: Verify duplicate Kafka delivery is idempotent
         run: |
           set -euo pipefail
           set -a
           . ./.env
           set +a
           base_url="http://localhost:$SERVER_PORT"
-          order_id="ci-order-$(date +%s)"
+          order_id=$(cat /tmp/clinic-ci-lab-order-id)
+          treatment_id=$(cat /tmp/clinic-ci-lab-treatment-id)
 
-          docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
-          printf '{"orderId":"%s","productId":"123"}\n' "$order_id" | docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
+          # The preceding test created the actual order via the BPMN special-
+          # treatment path. Replay that same event and verify it was deduplicated.
+          printf '{"orderId":"%s","treatmentId":%s,"treatmentType":"Teeth Whitening"}\n' "$order_id" "$treatment_id" |
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
 
-          completed=false
-          for attempt in $(seq 1 60); do
-            history=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/process-instance?processDefinitionKey=lab_process&finished=true" 2>/dev/null || true)
-            if [ -n "$history" ] && printf '%s' "$history" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))>0 else 1)'; then
-              completed=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$completed" != true ]; then
-            echo "Kafka message did not result in a completed laboratory process."
-            docker compose logs --no-color clinic-server kafka
-            exit 1
-          fi
+          sleep 5
+          history=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" \
+            "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
+          printf '%s' "$history" |
+            python3 -c 'import json,sys; items=json.load(sys.stdin); order=sys.argv[1]; assert sum(x.get("value")==order for x in items)==1, "Duplicate Kafka event started another lab process"' "$order_id"
 
-          variables=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
-          printf '%s' "$variables" | python3 -c 'import json,sys; expected=sys.argv[1]; items=json.load(sys.stdin); assert any(item.get("value")==expected for item in items), "orderId was not propagated to the laboratory process"' "$order_id"
-          echo "Kafka message started and completed the laboratory process with the expected orderId."
+          state=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+            -tAc "SELECT status FROM lab_orders WHERE order_id='$order_id';" | tr -d '[:space:]')
+          test "$state" = "LAB_WORKFLOW_COMPLETED"
+          echo "Kafka replay did not duplicate the laboratory process; persisted order remains complete."
 
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh
