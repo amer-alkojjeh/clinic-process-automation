@@ -51,6 +51,20 @@ def redact(content, secrets_to_hide=()):
     return content
 
 
+def redact_synthetic_credentials(content):
+    """Scrub ephemeral browser-test passwords from Python/Playwright diagnostics.
+
+    Pytest's Aria snapshots may include input values on failed URL assertions.
+    These generated fixture credentials must never be published in JUnit XML.
+    """
+    return re.sub(
+        r"(?<![A-Za-z0-9_-])(?:synthetic-only-|Synthetic-browser-|Synthetic-)"
+        r"[A-Za-z0-9_-]{8,}",
+        "[REDACTED-TEST-CREDENTIAL]",
+        content,
+    )
+
+
 def display_path(path):
     """Report a readable relative path; self-tests may use external temp dirs."""
     try:
@@ -160,6 +174,12 @@ def run_command(label, command, report_dir, hidden=(), env=None):
         combined = f"Executable unavailable: {type(exc).__name__}: {exc}\n"
 
     combined = redact(combined, hidden)
+    if label == "browser-pytest":
+        combined = redact_synthetic_credentials(combined)
+        xml = report_dir / "browser-junit.xml"
+        if xml.is_file():
+            private_write(xml, redact_synthetic_credentials(
+                redact(xml.read_text(encoding="utf-8"), hidden)))
     private_write(log_path, combined)
     # unittest returns success when it discovers zero tests. That is not a valid quality gate.
     if label.startswith("python-") and returncode == 0:

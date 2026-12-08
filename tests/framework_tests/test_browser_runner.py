@@ -49,6 +49,29 @@ class BrowserRunnerContracts(unittest.TestCase):
         with self.assertRaises(runner.RunnerError):
             runner.unit_command("browser")
 
+    def test_generated_credentials_redacted_from_diagnostic_artifacts(self):
+        for example in ("synthetic-only-bUyZWJGQ2HlQhVlz",
+                        "Synthetic-browser-vU9gJb9x0AVSlE1wRRM",
+                        "Synthetic-Q8tnYx_7N4tzG1"):
+            self.assertNotIn(example, runner.redact_synthetic_credentials(
+                "input value: " + example))
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            xml_path = folder / "browser-junit.xml"
+            source = "synthetic-only-bUyZWJGQ2HlQhVlz"
+            xml_path.write_text("<testsuite><failure>" + source +
+                                "</failure></testsuite>", encoding="utf-8")
+            from subprocess import CompletedProcess
+            completed = CompletedProcess(args=["python"], returncode=1,
+                                         stdout="password=" + source, stderr="")
+            with patch.object(runner.subprocess, "run", return_value=completed):
+                result = runner.run_command("browser-pytest", ["python"], folder)
+            self.assertEqual(result["status"], "FAILED")
+            self.assertNotIn(source, (folder / "browser-pytest.log").read_text())
+            self.assertNotIn(source, xml_path.read_text())
+            self.assertIn("[REDACTED-TEST-CREDENTIAL]", xml_path.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

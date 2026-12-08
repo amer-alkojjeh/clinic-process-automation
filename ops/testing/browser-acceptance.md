@@ -79,7 +79,7 @@ The existing `make test-all` intentionally remains the faster Java/Python + API 
 - `--test` accepts only files/functions committed under `tests/browser/scenarios/`. Invalid selectors are rejected before creating Docker resources.
 - Patient and staff sessions are separate browser contexts with isolated cookies.
 - The runner does not include credentials in its console commands or summaries; pytest saves private `tests/reports/<run>/browser-pytest.log` and `browser-junit.xml`.
-- On failing browser tests a screenshot is saved after clearing password input values. Request/response traces and HAR are **disabled** because they could contain synthetic credentials, internal tokens or session cookies.
+- On failing browser tests a screenshot is saved after clearing password input values. Playwright's failure snapshots can expose input values: the runner also redacts generated synthetic passwords from browser logs and JUnit XML before uploading them. Request/response traces and HAR are **disabled** because they could contain synthetic credentials, internal tokens or session cookies.
 - Any startup or test failure attempts to collect limited, redacted logs before **ownership-checked cleanup**; `--preserve-on-failure` retains only the test-owned stack if explicitly requested. Test artifacts do not contain real patient data.
 - Browser scenario failures are not retried automatically: diagnose and rerun the specific file or test. GitHub CI only treats a run as green if all required jobs and the legacy regression succeed.
 
