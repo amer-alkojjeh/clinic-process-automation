@@ -230,3 +230,7 @@ Export POSTGRES_USER and POSTGRES_DB from .env, then create a corrected event JS
     python3 scripts/replay-lab-dead-letter.py --event /tmp/corrected-event.json --source-partition 0 --source-offset 0
 
 If the original DLT record is unparseable or lacks correlation fields, use --accept-unparseable-source only after independently reviewing that association. A successful dry run is not permission to publish. Actual publication requires all of --publish, --confirm-reviewed and --audit-log /path/outside/repo/lab-replays.jsonl. The log records source location, hashes, order ID, and submission result without storing the event body. This local JSONL file is not a tamper-proof compliance audit; production replay requires approval policy, access controls, secure retention and monitoring. The script never automatically republishes poison messages and does not reconcile PROCESSING orders or prove final consumer completion.
+
+### Lab process error rollback verification
+
+The Docker integration suite also attempts a direct Camunda message start for an order that is already LAB_WORKFLOW_COMPLETED. The synchronous lab completion delegate must reject the operation. The test verifies an error response, no second persisted lab process for that order, and unchanged database status. This covers a delegate-thrown application exception; it does not simulate a crash between database commit and message acknowledgement or prove disaster-recovery behavior.

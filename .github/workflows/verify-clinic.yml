@@ -202,6 +202,9 @@ jobs:
           grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt
           echo "Replay guard correctly rejected a completed laboratory order."
 
+      - name: Verify failed synchronous lab start is rolled back
+        run: bash scripts/verify-lab-error-rollback.sh
+
       - name: Verify Kafka broker and consumer restart recovery
         run: bash scripts/verify-kafka-recovery.sh
 
