@@ -77,7 +77,7 @@ def inspect_run(folder, exit_code, expected_daemon):
         raise FitnessError("Test-owned Docker resources remain after cleanup")
     return {"sandbox_run_id": run_id, "report_run_id": report_id,
             "result": "PASSED", "case": "AT-04",
-            "junit": str((folder / "system-junit.xml").relative_to(test_runner.ROOT))}
+            "junit": test_runner.display_path(folder / "system-junit.xml")}
 
 
 def exercise(repetitions=REQUIRED_REPETITIONS, report_root=None):
