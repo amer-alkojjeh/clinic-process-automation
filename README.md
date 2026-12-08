@@ -212,3 +212,7 @@ The laboratory consumer now uses a bounded error policy: three retries at one-se
 ### Kafka broker/consumer restart rehearsal
 
 The Docker CI workflow now stops the clinic server and the single Kafka broker, starts Kafka again, checks persistence of dead-letter offsets, restarts the server, and publishes both a duplicate completed laboratory order and a new malformed record. The test requires the restarted consumer to quarantine that new invalid record, preserve one lab workflow for the order, and keep the order in `LAB_WORKFLOW_COMPLETED`. This demonstrates recovery from a clean restart in the development stack; it does not simulate abrupt power loss, cross-host replication, prolonged broker outage, or production disaster recovery.
+
+### Live Kafka broker outage rehearsal
+
+A separate CI scenario stops only the Kafka broker while the clinic server remains running. It verifies the application's Camunda REST endpoint and previously completed lab order remain available, restarts Kafka without restarting the server, and checks that the original consumer processes a new invalid record into the dead-letter topic. Replaying a completed laboratory event must not create another lab process. This tests live reconnection in a single-broker development deployment, not availability guarantees for a production Kafka cluster or pending orders created while disconnected.
