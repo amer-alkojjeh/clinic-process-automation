@@ -65,11 +65,11 @@ fi
 
 # Replay a completed order and a second malformed record. A DLT offset
 # increase proves the restarted listener consumed and handled new input.
-printf '{"orderId":"%s","treatmentId":%s,"treatmentType":"Teeth Whitening"}\\n' \
+printf '{"orderId":"%s","treatmentId":%s,"treatmentType":"Teeth Whitening"}\n' \
   "$order_id" "$treatment_id" |
   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh \
     --bootstrap-server kafka:9092 --topic order-topic
-printf '{recovery-test-invalid\\n' |
+printf '{recovery-test-invalid\n' |
   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh \
     --bootstrap-server kafka:9092 --topic order-topic
 
