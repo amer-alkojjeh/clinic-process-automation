@@ -177,4 +177,4 @@ These are **target acceptance gates**. None is automatically satisfied by the gr
 - Current baseline test inventory: [existing-test-inventory.md](existing-test-inventory.md).
 - Application and release readiness are tracked independently in [integration-readiness.md](../integration-readiness.md).
 
-**This document is a specification only.** No new test runner, Python system suite, Docker sandbox or browser tests are implemented by adding it.
+**Implementation status:** Stage 1 implements a test-owned disposable Docker environment, and Stage 2 implements a local/CI runner for existing unit suites and sandbox readiness checks. This RFC's independent Python pytest system scenarios, real browser suite, destructive local recovery controls and full acceptance traceability are **still proposed**, not implemented. See [local-test-runner.md](local-test-runner.md).

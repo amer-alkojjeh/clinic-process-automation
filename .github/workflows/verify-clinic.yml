@@ -30,18 +30,20 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: clinic-server/pom.xml
-      - name: Test clinic-server
-        run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml verify
+      - name: Test clinic-server using local test runner
+        run: python3 scripts/test_runner.py unit --suite server
       - name: Validate crash-window test script syntax
         run: bash -n scripts/verify-kafka-crash-window.sh
-      - name: Test operator DLT replay safeguards
-        run: python3 -m unittest discover -s scripts -p 'test_lab_dead_letter_replay.py'
-      - name: Test lab operational report
-        run: python3 -m unittest discover -s scripts -p 'test_lab_operations_report.py'
-      - name: Test lab alert transitions and delivery safety
-        run: python3 -m unittest discover -s scripts -p 'test_lab_alert_dispatch.py'
-      - name: Test one-shot laboratory monitoring check
-        run: python3 -m unittest discover -s scripts -p 'test_lab_ops_check.py'
+      - name: Test Python operational utilities using local runner
+        run: python3 scripts/test_runner.py unit --suite python
+      - name: Preserve server and Python verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-python-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
 
   client-tests:
     runs-on: ubuntu-latest
@@ -53,8 +55,16 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: clinic-client/pom.xml
-      - name: Test clinic-client
-        run: mvn --batch-mode --no-transfer-progress -f clinic-client/pom.xml verify
+      - name: Test clinic-client using local test runner
+        run: python3 scripts/test_runner.py unit --suite client
+      - name: Preserve client verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
 
   compose-runtime:
     runs-on: ubuntu-latest
@@ -318,78 +328,25 @@ jobs:
         if: always()
         run: docker compose down --volumes --remove-orphans
 
-  # This is deliberately separate from the existing sequential recovery suite.
-  # Never point the sandbox runner at a developer's Compose project.
+  # The same entrypoint is available locally; keep the old functional recovery
+  # workflow separate until scenario and data ownership are independently verified.
   sandbox-isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify sandbox ownership and refusal guards
-        run: python3 -m unittest discover -s tests/framework_tests -p 'test_*.py'
+      - name: Verify local test runner and sandbox guards
+        run: python3 scripts/test_runner.py unit --suite framework
 
-      - name: Allocate test-owned disposable environment
-        id: allocate
-        run: |
-          run_id=$(python3 scripts/test_env.py create)
-          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Verify isolated stack using developer's local entrypoint
+        run: python3 scripts/test_runner.py sandbox
 
-      - name: Build and start disposable application stack
-        run: |
-          python3 scripts/test_env.py start "${{ steps.allocate.outputs.run_id }}" |
-            tee "$RUNNER_TEMP/clinic-sandbox-start.txt"
-          python3 scripts/test_env.py status "${{ steps.allocate.outputs.run_id }}"
-
-      - name: Verify dynamically published patient and clinic endpoints
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          import re
-          import time
-          from urllib.request import urlopen
-          from urllib.error import URLError
-
-          output = (Path(os.environ["RUNNER_TEMP"]) / "clinic-sandbox-start.txt").read_text()
-          import base64
-          run_id = "${{ steps.allocate.outputs.run_id }}"
-          secret_file = Path(".clinic-test-runs") / run_id / "test.env"
-          config = dict(line.split("=", 1) for line in secret_file.read_text().splitlines()
-                        if line and not line.startswith("#") and "=" in line)
-          for service, path in (("clinic-client", "/login"),
-                                ("clinic-server", "/engine-rest/process-definition?key=user_process")):
-              found = re.search(r"^" + service + r": (127\.0\.0\.1:[0-9]+)$",
-                                output, flags=re.MULTILINE)
-              assert found, f"No loopback dynamic port for {service}"
-              address = found.group(1)
-              for attempt in range(75):
-                  try:
-                      request_url = "http://" + address + path
-                      if service == "clinic-server":
-                          from urllib.request import Request
-                          auth = base64.b64encode(
-                              (config["CAMUNDA_USER"] + ":" + config["CAMUNDA_PASSWORD"]).encode()
-                          ).decode()
-                          request = Request(request_url, headers={"Authorization": "Basic " + auth})
-                      else:
-                          request = request_url
-                      with urlopen(request, timeout=4) as response:
-                          # The Camunda REST endpoint may require authentication.
-                          if response.status == 200:
-                              break
-                  except (URLError, TimeoutError, OSError):
-                      pass
-                  time.sleep(2)
-              else:
-                  raise AssertionError(f"{service} did not become ready")
-              print(f"Isolated {service} responded on dynamic localhost port")
-          PY
-
-      - name: Show test-owned environment status on failure
-        if: failure() && steps.allocate.outputs.run_id != ''
-        run: python3 scripts/test_env.py status "${{ steps.allocate.outputs.run_id }}" || true
-
-      - name: Remove only verified test-owned resources
-        if: always() && steps.allocate.outputs.run_id != ''
-        run: python3 scripts/test_env.py stop "${{ steps.allocate.outputs.run_id }}"
+      - name: Preserve sandbox verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-runner-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7

@@ -51,4 +51,4 @@ The local harness generates private files under ignored `.clinic-test-runs/<run_
 
 Run `status RUN_ID` to see resource counts and application container status. The actual container names include the run ID, such as `clinic-test-<run_id>-clinic-server`; use `docker logs <container>` for read-only inspection. To rerun after an unsuccessful or interrupted startup, stop the owned run and allocate a **new run ID**; do not modify the manifest or relabel containers.
 
-See [Test framework architecture](test-framework-architecture.md) and [ADR-0002](adr-0002-disposable-test-environments.md). Next stages add a unified local test runner, independent API test fixtures and safe opt-in fault injection after sandbox self-tests have passed.
+See [Test framework architecture](test-framework-architecture.md) and [ADR-0002](adr-0002-disposable-test-environments.md). The [Stage 2 local test runner](local-test-runner.md) now offers a common local/CI command to execute this sandbox and independently selectable unit tests. Future stages add independent API fixtures and safe opt-in fault injection after additional sandbox self-tests pass.
