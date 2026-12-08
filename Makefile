@@ -62,3 +62,12 @@ test-browser-checkout:
 
 test-parallel:
 	$(PYTHON) scripts/test_parallel_isolation.py --output tests/reports/parallel-isolation.json
+
+# Stage 6 QA-02/QA-07: explicit opt-in repeatability and legacy parity audit.
+.PHONY: test-repeatability test-legacy-parity
+
+test-repeatability:
+	$(PYTHON) scripts/test_repeatability.py --repetitions 5
+
+test-legacy-parity:
+	$(PYTHON) scripts/test_legacy_parity.py --output tests/reports/legacy-parity.json

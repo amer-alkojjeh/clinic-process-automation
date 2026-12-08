@@ -345,6 +345,9 @@ jobs:
       - name: Verify two simultaneously running isolated application stacks
         run: python3 scripts/test_parallel_isolation.py --output tests/reports/parallel-isolation.json
 
+      - name: Verify preserved legacy scripts and parity review anchors
+        run: python3 scripts/test_legacy_parity.py --output tests/reports/legacy-parity.json
+
       - name: Preserve sandbox verification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -433,6 +436,39 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: real-browser-acceptance
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # QA-02: five independent appointment scenarios, each with a fresh, owned
+  # Compose stack. Start after browser acceptance to avoid simultaneous Maven
+  # cold-cache builds and preserve the original CI workflow's stability.
+  repeatability:
+    needs: browser-acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+
+      - name: Install pinned independent test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+
+      - name: Verify QA-02 fitness harness contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+
+      - name: Run five fresh appointment scenarios with cleanup assertions
+        run: python3 scripts/test_repeatability.py --repetitions 5
+
+      - name: Upload distinct run evidence and aggregate repeatability verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa02-five-clean-runs
           path: tests/reports/
           if-no-files-found: warn
           retention-days: 7

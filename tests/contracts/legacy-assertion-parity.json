@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "scope_note": "All seven legacy Bash files are pinned to this reviewed Git blob baseline. Entries cover an initial source-verified subset of runtime-workflow-smoke.sh only. No entry establishes replacement or authorizes deletion of Bash assertions.",
+  "legacy_sources": [
+    {
+      "path": "scripts/runtime-workflow-smoke.sh",
+      "git_blob_sha": "764c5b9b6fc5b993f99b7186689a615507bdc963"
+    },
+    {
+      "path": "scripts/verify-kafka-crash-window.sh",
+      "git_blob_sha": "df6eb5a54191a7866636cd1e96923416b1f2a536"
+    },
+    {
+      "path": "scripts/verify-kafka-recovery.sh",
+      "git_blob_sha": "a934f7b1b4c6552e6cd74d902e2945c8bceafc9d"
+    },
+    {
+      "path": "scripts/verify-lab-error-rollback.sh",
+      "git_blob_sha": "af4278a9585e883e3556671220d91b98184a7b47"
+    },
+    {
+      "path": "scripts/verify-live-kafka-recovery.sh",
+      "git_blob_sha": "e7d44e4970228528c4b21e38de9314eb67c73a39"
+    },
+    {
+      "path": "scripts/verify-populated-schema-baseline.sh",
+      "git_blob_sha": "787714d9890b9f7ae9eb8e2b3950ec2a2eceaf64"
+    },
+    {
+      "path": "scripts/verify-queued-order-recovery.sh",
+      "git_blob_sha": "a34f72e2aa7a114dbcbb9d320292eb3b07ae276e"
+    }
+  ],
+  "entries": [
+    {
+      "id": "P-001",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$unauthorized_api_status\" = \"401\"",
+      "target": "tests/system/scenarios/test_staff_security.py",
+      "target_excerpt": "untrusted.get(\"/client/clinic/treatments\", expected=401)",
+      "status": "RELATED_ONLY"
+    },
+    {
+      "id": "P-002",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$unauthenticated_clinic_redirect\" = \"$client_url/clinic/login\"",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "expect(page).to_have_url(origin + \"/clinic/login\")",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-003",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "grep -Eiq 'Set-Cookie: JSESSIONID=.*HttpOnly'",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert cookies[0][\"httpOnly\"] is True",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-004",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "grep -Eiq 'Set-Cookie: JSESSIONID=.*SameSite=Lax'",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert cookies[0][\"sameSite\"] == \"Lax\"",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-005",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$missing_csrf_login_status\" = \"403\"",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert login_without_csrf.status == 403",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-006",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$missing_csrf_registration_status\" = \"403\"",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert register_without_csrf.status == 403",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-007",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$missing_actor_status\" = \"403\"",
+      "target": "tests/system/scenarios/test_staff_security.py",
+      "target_excerpt": "api.get(\"/client/clinic/treatments\", expected=403)",
+      "status": "RELATED_ONLY"
+    },
+    {
+      "id": "P-008",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$spoofed_actor_status\" = \"403\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY"
+    },
+    {
+      "id": "P-009",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$clinic_role_patient_page_status\" = \"403\"",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert forbidden.status == 403 or page.url.startswith(origin + \"/clinic/login\")",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-010",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$missing_csrf_clinic_action_status\" = \"403\"",
+      "target": "tests/browser/scenarios/test_clinic_decision.py",
+      "target_excerpt": "assert unprotected.status == 403",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-011",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$missing_csrf_clinic_login_status\" = \"403\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY"
+    },
+    {
+      "id": "P-012",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$staff_create_status\" = \"302\"",
+      "target": "tests/browser/scenarios/test_staff_portal.py",
+      "target_excerpt": "form.get_by_role(\"button\", name=\"Create staff account\").click()",
+      "status": "RELATED_ONLY"
+    },
+    {
+      "id": "P-013",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "echo \"Audit event was unexpectedly updateable\"; exit 1",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY"
+    },
+    {
+      "id": "P-014",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "echo \"Audit event was unexpectedly deletable\"; exit 1",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY"
+    },
+    {
+      "id": "P-015",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$wrong_read_status\" = \"404\"",
+      "target": "tests/system/scenarios/test_appointment.py",
+      "target_excerpt": "driver.treatment(case, user_id=0, expected=404)",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-016",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$wrong_response_status\" = \"404\"",
+      "target": "tests/system/scenarios/test_appointment.py",
+      "target_excerpt": "driver.respond(case, user_id=0, expected=404)",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-017",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$updated_duration\" != \"$initial_duration\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY"
+    },
+    {
+      "id": "P-018",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "assert sum(x[\"kind\"]==\"CLINIC_DECISION_AVAILABLE\"",
+      "target": "tests/system/scenarios/test_notifications.py",
+      "target_excerpt": "if item.get(\"kind\") == \"CLINIC_DECISION_AVAILABLE\"",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-019",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$cancelled_invoice_count\" = \"0\"",
+      "target": "tests/system/scenarios/test_alternatives.py",
+      "target_excerpt": "assert database.invoice_count(case.treatment_id) == 0",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-020",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$repeated_rejection_status\" = \"409\"",
+      "target": "tests/system/scenarios/test_alternatives.py",
+      "target_excerpt": "driver.respond(case, accepted=True, expected=409)",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-021",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$feedback_count\" = \"1\"",
+      "target": "tests/system/scenarios/test_feedback_checkout.py",
+      "target_excerpt": "assert database.feedback_rows(case.treatment_id) == [",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-022",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$other_patient_invoice_status\" = \"404\"",
+      "target": "tests/system/scenarios/test_feedback_checkout.py",
+      "target_excerpt": "driver.invoice(case, user_id=999999, expected=404)",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-023",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "grep -Fq \"Demonstration only\"",
+      "target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
+      "target_excerpt": "expect(page.get_by_text(\"Demonstration only.\")).to_be_visible()",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-024",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "grep -Fq \"No payment has been processed\"",
+      "target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
+      "target_excerpt": "expect(page.get_by_text(\"No payment has been processed.\", exact=False)).to_be_visible()",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "P-025",
+      "source": "scripts/runtime-workflow-smoke.sh",
+      "needle": "test \"$patient_logout_status\" = \"302\"",
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "expect(page).to_have_url(origin + \"/login?logout\")",
+      "status": "RELATED_ONLY"
+    }
+  ]
+}

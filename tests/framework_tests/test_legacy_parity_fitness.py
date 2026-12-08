@@ -1,0 +1,77 @@
+"""QA-07 legacy baseline fitness tests; no Docker, Bash execution or network."""
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+spec = importlib.util.spec_from_file_location("clinic_legacy_parity", SCRIPTS / "test_legacy_parity.py")
+parity = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(parity)
+
+
+class LegacyParityContracts(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        original = parity.CONTRACT
+        self.contract = self.root / "tests/contracts/legacy-assertion-parity.json"
+        self.contract.parent.mkdir(parents=True)
+        self.contract.write_bytes(original.read_bytes())
+        data = json.loads(original.read_text())
+        paths = {e["path"] for e in data["legacy_sources"]}
+        paths |= {e["target"] for e in data["entries"] if e["target"]}
+        for relative in paths:
+            output = self.root / relative
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(parity.ROOT / relative, output)
+
+    def verify(self):
+        return parity.inspect(self.root, self.contract)
+
+    def test_exact_repository_sources_and_selected_assertion_anchors_are_preserved(self):
+        result = self.verify()
+        self.assertEqual(result["legacy_sources_preserved"], 7)
+        self.assertEqual(result["anchored_assertions_reviewed"], 25)
+        self.assertEqual(result["qa07_completion"], "INCOMPLETE")
+        self.assertFalse(result["replacement_authorized"])
+
+    def test_changed_legacy_script_fails_closed_even_if_unmapped(self):
+        script = self.root / "scripts/verify-populated-schema-baseline.sh"
+        script.write_text(script.read_text() + "\n# unreviewed source change\n")
+        with self.assertRaisesRegex(parity.ParityError, "changed without parity review"):
+            self.verify()
+
+    def test_lost_assertion_anchor_is_not_silently_ignored(self):
+        ledger = json.loads(self.contract.read_text())
+        ledger["entries"][0]["needle"] = "this assertion no longer exists"
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "missing or ambiguous"):
+            self.verify()
+
+    def test_missing_candidate_test_evidence_is_blocking(self):
+        ledger = json.loads(self.contract.read_text())
+        ledger["entries"][0]["target_excerpt"] = "this pytest evidence is gone"
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "Candidate test evidence"):
+            self.verify()
+
+    def test_rejects_duplicate_anchor_ids_and_unprotected_sources(self):
+        ledger = json.loads(self.contract.read_text())
+        ledger["entries"][1]["id"] = ledger["entries"][0]["id"]
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "duplicate"):
+            self.verify()
+        ledger = json.loads(parity.CONTRACT.read_text())
+        ledger["legacy_sources"] = ledger["legacy_sources"][:-1]
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "All seven"):
+            self.verify()
+
+
+if __name__ == "__main__":
+    unittest.main()
