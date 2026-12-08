@@ -25,6 +25,8 @@ jobs:
         run: bash -n scripts/verify-kafka-crash-window.sh
       - name: Test operator DLT replay safeguards
         run: python3 -m unittest discover -s scripts -p 'test_lab_dead_letter_replay.py'
+      - name: Test lab operational report
+        run: python3 -m unittest discover -s scripts -p 'test_lab_operations_report.py'
 
   client-tests:
     runs-on: ubuntu-latest
@@ -220,6 +222,27 @@ jobs:
         env:
           CLINIC_ALLOW_OFFSET_RESET_IN_CI: "1"
         run: bash scripts/verify-kafka-crash-window.sh
+
+      - name: Verify read-only laboratory operations report
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          python3 scripts/lab-operations-report.py --fail-on-warning > /tmp/clinic-lab-operations.json
+          python3 - <<'PY'
+          import json
+
+          with open("/tmp/clinic-lab-operations.json", encoding="utf-8") as handle:
+              data = json.load(handle)
+          assert data["status"] == "ok", data
+          assert data["states"]["LAB_WORKFLOW_COMPLETED"] >= 2, data
+          assert data["kafka"]["dead_letter_end_offset_sum"] >= 1, data
+          assert data["kafka"]["lab_consumer_lag"] == 0, data
+          assert all(data["states"][state] >= 0 for state in
+                     ("QUEUED", "PUBLISHED", "PROCESSING", "LAB_WORKFLOW_COMPLETED"))
+          print("Aggregated lab state, consumer lag, and DLT history are available without patient identifiers.")
+          PY
 
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh
