@@ -56,3 +56,9 @@ test-browser-staff:
 
 test-browser-checkout:
 	$(PYTHON) scripts/test_runner.py browser --test test_feedback_checkout_ui.py
+
+# Stage 6: actual dual-stack isolation (owns and cleans up both disposable runs).
+.PHONY: test-parallel
+
+test-parallel:
+	$(PYTHON) scripts/test_parallel_isolation.py --output tests/reports/parallel-isolation.json
