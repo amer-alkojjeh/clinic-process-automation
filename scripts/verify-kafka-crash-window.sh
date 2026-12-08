@@ -4,6 +4,12 @@ set -euo pipefail
 # ONLY for disposable single-broker CI. NEVER reset real Kafka consumer offsets.
 # Model a committed DB transaction followed by a lost Kafka offset acknowledgement:
 # force-kill the consumer, rewind the inactive lab group, and verify idempotence.
+# Require both GitHub Actions and an explicit per-step opt-in before ANY Kafka
+# operation. This script changes offsets; it is not a general-purpose runbook.
+if [ "${GITHUB_ACTIONS:-}" != "true" ] || [ "${CLINIC_ALLOW_OFFSET_RESET_IN_CI:-}" != "1" ]; then
+  echo "Refusing Kafka offset reset outside an explicitly authorized disposable CI job." >&2
+  exit 1
+fi
 set -a
 . ./.env
 set +a

@@ -217,6 +217,8 @@ jobs:
         run: bash scripts/verify-queued-order-recovery.sh
 
       - name: Verify crash-window replay after unclean server shutdown
+        env:
+          CLINIC_ALLOW_OFFSET_RESET_IN_CI: "1"
         run: bash scripts/verify-kafka-crash-window.sh
 
       - name: Rehearse baselining a populated PostgreSQL schema
