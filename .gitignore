@@ -2,3 +2,7 @@
 .env
 .env.*
 !.env.example
+
+# Generated disposable integration-test stacks and reports
+.clinic-test-runs/
+tests/reports/
