@@ -10,6 +10,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -66,6 +67,27 @@ class LabOrderPublisherTest {
             // Clear interrupt so it cannot affect another JUnit test.
             Thread.interrupted();
         }
+    }
+
+    @Test
+    void acknowledgedKafkaSendWithDatabaseFailureRetriesSamePersistedOrder() {
+        // The producer has successfully delivered the event, but storing the
+        // acknowledgement fails. Replaying the same stable order ID is safe
+        // because the consumer verifies the persisted order's terminal state.
+        when(kafka.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null));
+        doThrow(new IllegalStateException("Database acknowledgement failed"))
+                .doNothing()
+                .when(workflow).acknowledgePublished(order.getOrderId());
+
+        publisher.publishQueuedOrders();
+        publisher.publishQueuedOrders();
+
+        var payloads = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(kafka, times(2)).send(eq("order-topic"), eq(order.getOrderId()), payloads.capture());
+        verify(workflow, times(2)).acknowledgePublished(order.getOrderId());
+        assertEquals(payloads.getAllValues().get(0), payloads.getAllValues().get(1),
+                "A retry must retain the original Kafka order identity and payload");
     }
 
     @Test
