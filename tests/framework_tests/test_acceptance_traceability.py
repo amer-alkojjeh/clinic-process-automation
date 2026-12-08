@@ -29,7 +29,7 @@ class TraceabilityContracts(unittest.TestCase):
             files.setdefault(path, []).append(function)
         for file, functions in files.items():
             path = self.root / file
-            path.parent.mkdir(parents=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(f"def {name}():\n    pass\n" for name in functions))
 
     def make_xml(self, suite, outcomes=None, unexpected=False):
