@@ -250,3 +250,18 @@ Export POSTGRES_USER and POSTGRES_DB from .env, then run:
 The JSON snapshot exposes only aggregate laboratory counts for QUEUED, PUBLISHED, PROCESSING and LAB_WORKFLOW_COMPLETED, the maximum elapsed time in each unfinished status, the Kafka group lab consumer lag, and the sum of order-topic.DLT partition end offsets. It does not expose patient identities, order IDs or message payloads. PUBLISHED and PROCESSING age measurements use published_at (falling back to created_at); there is no separate processing_started_at field, so the latter is an approximation.
 
 Use --queued-age, --published-age, --processing-age and --max-lag to configure warning thresholds; --fail-on-warning returns exit code 2 for automation, while still printing JSON. Database failures return exit code 1. Kafka inspection failures are shown as explicit unavailable-metric warnings rather than fabricated zeros. A nonzero dead-letter end offset is historical activity, NOT a measure of unresolved quarantine records; operational remediation requires reviewing the source events and the replay log. This is a read-only diagnostic snapshot, not a metrics server, alert-delivery integration or production observability platform.
+
+### Optional laboratory alert dispatch (manual/scheduler-integrated)
+
+The read-only operational report can be evaluated by scripts/lab-alert-dispatch.py. It compares current warning codes against the previously delivered state, generates an event only when a warning appears or clears, and detects increases in the cumulative Kafka DLT end offset. A first observation establishes a historical DLT baseline without presenting old records as new incidents. DLT growth can also include re-quarantined records following Kafka replay, so this is not a unique-case count. A falling offset produces an explicit counter-reset event.
+
+All outputs contain aggregate event codes, severity, transitions and counts only; patient identifiers and event bodies are excluded. Stale input (more than ten minutes old by default), invalid warning identifiers, corrupt state or a snapshot older than the stored state cause the command to fail. If Kafka is temporarily unavailable, the last known DLT offset is retained for comparison after recovery.
+
+By default, the following preview neither sends notifications nor writes state:
+
+    python3 scripts/lab-operations-report.py > /tmp/clinic-lab-snapshot.json
+    python3 scripts/lab-alert-dispatch.py --snapshot /tmp/clinic-lab-snapshot.json --state-file /var/lib/clinic-ops/lab-alert-state.json
+
+For a configured HTTPS JSON webhook, operators can explicitly set CLINIC_LAB_ALERT_WEBHOOK_URL and optionally CLINIC_LAB_ALERT_WEBHOOK_TOKEN through their secret manager, then add --send to the second command. The target must accept a generic JSON POST with source, observed_at_utc, and events fields. Redirection is rejected; authorization tokens are never printed. State is atomically updated after successful delivery (or when there are no new events), with an exclusive local lock and file permissions of 0600. A delivery failure leaves the prior state unchanged for retry. A crash after delivery but before state persistence can send a duplicate notification; webhook consumers should deduplicate when required.
+
+Run the paired commands through an operator-managed scheduler with a persistent state directory; do not rely on ephemeral CI containers or the clinic HTTP API for operational alerts. CI tests the default offline preview, transition semantics, storage safeguards, and mocked deliveries; it does not send actual notifications. This is a lightweight optional integration point, not a fully configured production monitoring or incident-response platform.
