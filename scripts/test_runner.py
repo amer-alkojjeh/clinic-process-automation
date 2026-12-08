@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Unified local/CI test runner for current independent suites and sandbox smoke.
 
-Stage 2 only: full Bash business workflows and destructive recovery tests are
-NOT accepted by this runner until safely migrated into independent scenarios.
+Stage 3: adds independent pytest system scenarios to the existing unit/sandbox
+runner. Destructive legacy Kafka/migration tests remain CI-restricted.
 """
 import argparse
 import base64
 import contextlib
 import datetime
 import fnmatch
+import importlib.util
 import io
 import json
 import os
@@ -31,6 +32,7 @@ UNIT_SUITES = ("server", "client", "python", "framework")
 SAFE_RUN_ID = re.compile(r"[a-f0-9]{12}\Z")
 JAVA_TARGET = re.compile(r"[A-Za-z0-9_.$#*?]+\Z")
 PYTHON_TARGET = re.compile(r"test_[a-z0-9_]+\.py\Z")
+SYSTEM_TARGET = re.compile(r"(test_[a-z0-9_]+\.py)(?:::test_[a-z0-9_]+)?\Z")
 DEFAULT_TIMEOUT = 180
 
 
@@ -112,12 +114,28 @@ def unit_command(suite, test=None):
             "-p", pattern, "-v"]
 
 
-def run_command(label, command, report_dir, hidden=()):
+def system_command(test="all", report_dir=None):
+    """Build a bounded pytest command; reject arbitrary paths and node arguments."""
+    root = ROOT / "tests" / "system" / "scenarios"
+    if test == "all":
+        target = str(root.relative_to(ROOT))
+    else:
+        match = SYSTEM_TARGET.fullmatch(test)
+        if not match or not (root / match.group(1)).is_file():
+            raise RunnerError("Unknown or unsafe system test selector")
+        target = f"tests/system/scenarios/{test}"
+    command = [sys.executable, "-m", "pytest", "-q", "-ra", target]
+    if report_dir is not None:
+        command.append("--junitxml=" + str(report_dir / "system-junit.xml"))
+    return command
+
+
+def run_command(label, command, report_dir, hidden=(), env=None):
     started = time.monotonic()
     log_path = report_dir / (label + ".log")
     print(f"Running {label}: {command[0]} ...", flush=True)
     try:
-        completed = subprocess.run(command, cwd=ROOT, capture_output=True,
+        completed = subprocess.run(command, cwd=ROOT, env=env, capture_output=True,
                                    text=True, errors="replace", check=False)
         returncode = completed.returncode
         combined = completed.stdout + ("\n" if completed.stdout and completed.stderr else "") + completed.stderr
@@ -255,11 +273,20 @@ def capture_failure_evidence(manifest, folder):
                       f"Could not safely read owned service logs: {type(exc).__name__}\n")
 
 
-def run_sandbox(which="all", existing_id=None, preserve_on_failure=False):
+def run_sandbox(which="all", existing_id=None, preserve_on_failure=False,
+                system_test=None):
     if existing_id and preserve_on_failure:
         raise RunnerError("--preserve-on-failure applies only to newly created runs")
-    folder, result = new_report("sandbox")
+    if system_test is not None:
+        system_command(system_test)  # Reject bad selector before allocating Docker.
+        if sys.version_info < (3, 10):
+            raise RunnerError("Python 3.10+ is required for the pinned pytest system suite")
+        if importlib.util.find_spec("pytest") is None:
+            raise RunnerError("pytest is missing; install tests/requirements-system.txt")
+    folder, result = new_report("system" if system_test is not None else "sandbox")
     result["check"] = which
+    if system_test is not None:
+        result["system_test"] = system_test
     run_id = existing_id
     owned_by_runner = existing_id is None
     status = 1
@@ -284,12 +311,25 @@ def run_sandbox(which="all", existing_id=None, preserve_on_failure=False):
             print("PASSED " + item)
         result["steps"].append({"name": "sandbox-readiness", "status": "PASSED",
                                 "observations": observed})
+        if system_test is not None:
+            if importlib.util.find_spec("pytest") is None:
+                raise RunnerError("pytest is missing; install tests/requirements-system.txt")
+            secrets_to_hide = [isolated_values(manifest).get(k, "")
+                               for k in test_env.KEYS]
+            env = test_env.environ(manifest)
+            env["CLINIC_TEST_RUN_ID"] = manifest["run_id"]
+            tested = run_command("system-pytest", system_command(system_test, folder),
+                                 folder, hidden=secrets_to_hide, env=env)
+            result["steps"].append(tested)
+            if tested["exit_code"] != 0:
+                raise RunnerError("System pytest scenario failed; review system-pytest.log")
         status = 0
     except (RunnerError, test_env.SandboxError, OSError, ValueError, KeyError,
             KeyboardInterrupt) as exc:
         message = "Interrupted" if isinstance(exc, KeyboardInterrupt) else str(exc)
-        result["steps"].append({"name": "sandbox-readiness", "status": "FAILED",
-                                "reason": message})
+        if not any(step["status"] == "FAILED" for step in result["steps"]):
+            result["steps"].append({"name": "sandbox-readiness", "status": "FAILED",
+                                    "reason": message})
         print(f"FAILED sandbox: {message}", file=sys.stderr)
         if run_id and SAFE_RUN_ID.fullmatch(run_id):
             try:
@@ -320,7 +360,7 @@ def run_sandbox(which="all", existing_id=None, preserve_on_failure=False):
 
 
 def doctor(scope="all"):
-    if scope not in ("all", "unit", "sandbox"):
+    if scope not in ("all", "unit", "sandbox", "system"):
         raise RunnerError("Unknown doctor scope")
     if sys.version_info < (3, 9):
         raise RunnerError("Python 3.9+ required")
@@ -331,9 +371,15 @@ def doctor(scope="all"):
             if executable is None:
                 raise RunnerError(f"{tool} missing from PATH")
             print(f"{tool}: {executable}")
-    if scope in ("all", "sandbox"):
+    if scope in ("all", "sandbox", "system"):
         context, daemon = test_env.prerequisites()
         print(f"Docker Compose: available (context={context}; daemon={daemon})")
+    if scope in ("all", "system"):
+        if sys.version_info < (3, 10):
+            raise RunnerError("Python 3.10+ is required for the pinned pytest system suite")
+        if importlib.util.find_spec("pytest") is None:
+            raise RunnerError("pytest is missing; install tests/requirements-system.txt")
+        print("pytest: available")
     return 0
 
 
@@ -347,8 +393,13 @@ def main(argv=None):
     sandbox.add_argument("--check", choices=("all", "client", "camunda"), default="all")
     sandbox.add_argument("--run-id", help="Check an already running sandbox without removing it")
     sandbox.add_argument("--preserve-on-failure", action="store_true")
+    system = sub.add_parser("system", help="Run independent pytest system cases in owned stack")
+    system.add_argument("--test", default="all",
+                        help="test_appointment.py, test_lab_order.py or a test function selector")
+    system.add_argument("--run-id", help="Reuse an already owned running sandbox")
+    system.add_argument("--preserve-on-failure", action="store_true")
     check = sub.add_parser("doctor", help="Inspect tools required for a suite")
-    check.add_argument("--scope", choices=("all", "unit", "sandbox"), default="all")
+    check.add_argument("--scope", choices=("all", "unit", "sandbox", "system"), default="all")
     sub.add_parser("all", help="Run unit suites then isolated smoke, no destructive tests")
     args = parser.parse_args(argv)
     try:
@@ -358,10 +409,13 @@ def main(argv=None):
             return run_units(args.suite, args.test)
         if args.action == "sandbox":
             return run_sandbox(args.check, args.run_id, args.preserve_on_failure)
+        if args.action == "system":
+            return run_sandbox("all", args.run_id, args.preserve_on_failure,
+                               system_test=args.test)
         if run_units() != 0:
-            print("Unit suite failure; sandbox smoke not started", file=sys.stderr)
+            print("Unit suite failure; system scenarios not started", file=sys.stderr)
             return 1
-        return run_sandbox()
+        return run_sandbox(system_test="all")
     except (RunnerError, test_env.SandboxError, OSError, ValueError) as exc:
         print(f"Test runner error: {exc}", file=sys.stderr)
         return 2

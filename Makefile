@@ -26,3 +26,15 @@ test-sandbox:
 
 test-all:
 	$(PYTHON) scripts/test_runner.py all
+
+# Stage 3: independent black-box system pilots (requires pytest).
+.PHONY: test-system test-appointment test-lab
+
+test-system:
+	$(PYTHON) scripts/test_runner.py system
+
+test-appointment:
+	$(PYTHON) scripts/test_runner.py system --test test_appointment.py
+
+test-lab:
+	$(PYTHON) scripts/test_runner.py system --test test_lab_order.py

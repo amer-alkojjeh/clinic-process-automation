@@ -1,0 +1,44 @@
+"""Pilot AT-08: real BPMN -> Kafka -> simulated lab completion.
+
+This test deliberately waits for the real appointment timer. It must remain
+separate from Kafka outage/replay tests, which are still CI-restricted.
+"""
+from tests.system.framework.workflow import wait_until
+
+
+def test_special_treatment_persists_one_completed_lab_order(
+        api, camunda, database, driver, staff_id):
+    case = driver.create_case(kind="Teeth Whitening", minutes=3)
+
+    assert driver.review(case, staff_id)["status"] == "AWAITING_CLINIC_DECISION"
+    assert driver.decide(case, staff_id)["status"] == "AWAITING_PATIENT_RESPONSE"
+    assert driver.respond(case)["status"] == "CONFIRMED"
+    assert driver.treatment(case)["status"] == "CONFIRMED"
+
+    # No laboratory order should be created until the special-treatment timer.
+    assert database.lab_orders(case.treatment_id) == []
+
+    rows = wait_until(
+        lambda: database.lab_orders(case.treatment_id),
+        lambda orders: len(orders) == 1 and
+        orders[0].status == "LAB_WORKFLOW_COMPLETED",
+        label="persisted Kafka laboratory workflow completion",
+        timeout=270, interval=2,
+    )
+    assert len(rows) == 1
+    order = rows[0]
+    assert order.order_id
+    assert order.treatment_type == "Teeth Whitening"
+    assert order.product_id == "<unspecified>"
+    assert order.status == "LAB_WORKFLOW_COMPLETED"
+    assert order.published is True
+    assert order.completed is True
+
+    wait_until(lambda: camunda.lab_order_history_count(order.order_id),
+               lambda count: count == 1,
+               label="one laboratory BPMN process per order", timeout=30)
+    wait_until(lambda: camunda.process_finished(case.clinic_process_id),
+               lambda finished: bool(finished),
+               label="clinic process terminal state", timeout=30)
+    assert camunda.tasks(case.clinic_process_id, "Task_0ted7la") == []
+    assert driver.treatment(case)["status"] == "CONFIRMED"
