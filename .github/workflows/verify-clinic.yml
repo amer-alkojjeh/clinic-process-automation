@@ -351,9 +351,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # Independent black-box pilot scenarios. The original complete Bash
-  # workflow remains in compose-runtime until assertion-level parity is proven.
-  system-pilot:
+  # Independently executable Stage 3+4 system scenarios. Legacy Bash recovery
+  # remains in compose-runtime until assertion-level equivalence is proven.
+  system-functional:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -370,14 +370,14 @@ jobs:
       - name: Verify system test adapters and runner selection safety
         run: python3 scripts/test_runner.py unit --suite framework
 
-      - name: Run both independent clinical workflow pilots in disposable stack
+      - name: Run independent appointment, notification, staff, feedback and lab scenarios
         run: python3 scripts/test_runner.py system
 
-      - name: Upload system pilot and failure evidence
+      - name: Upload independent system test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: independent-system-pilots
+          name: independent-system-functional
           path: tests/reports/
           if-no-files-found: warn
           retention-days: 7

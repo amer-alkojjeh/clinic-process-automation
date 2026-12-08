@@ -34,7 +34,9 @@ def _send(url, method="GET", payload=None, headers=None, expected=200):
     if status != expected:
         raise ApiFailure(f"{method} {parse.urlsplit(url).path}: expected HTTP {expected}, "
                          f"received HTTP {status}")
-    if not raw:
+    # Negative security tests may deliberately receive an HTML error page from
+    # a servlet filter. The status, not its representation, is their contract.
+    if expected >= 400 or not raw:
         return None
     try:
         return json.loads(raw)
@@ -117,6 +119,11 @@ class CamundaApi:
     def process_finished(self, process_id):
         history = self.query("/history/process-instance", processInstanceId=process_id)
         return any(x.get("endTime") for x in history)
+
+    def historic_variable_values(self, process_id, name):
+        return [v.get("value") for v in self.query(
+            "/history/variable-instance", processInstanceId=process_id,
+            variableName=name)]
 
     def lab_order_history_count(self, order_id):
         events = self.query("/history/variable-instance",

@@ -1,8 +1,8 @@
 # Local test runner — Stage 2
 
-**Status:** Implemented independent unit and sandbox commands (Stage 2); two independently runnable pytest system pilots added in Stage 3. **Full Bash test parity not yet established.**
+**Status:** Local unit/sandbox runner implemented (Stage 2), independent pytest pilot scenarios added (Stage 3), and expanded independent functional scenarios added (Stage 4). **Full Bash assertion parity not yet established.**
 
-The runner is intentionally written in Python's standard library. The existing Java module suites remain in JUnit/Maven; the Python operations tests remain `unittest`. Stage 3 adds two `pytest` black-box system pilots; a browser E2E suite and the remaining system scenarios are later milestones.
+The runner is intentionally written in Python's standard library. The existing Java module suites remain in JUnit/Maven; the Python operations tests remain `unittest`. Stages 3–4 add independent `pytest` black-box functional scenarios. Browser E2E and controlled destructive recovery remain future milestones.
 
 ## Prerequisites and supported environment
 
@@ -73,9 +73,9 @@ python3 scripts/test_runner.py all
 make test-all
 ~~~
 
-This now runs all existing independently selectable Java/Python unit suites followed by the two Stage 3 black-box pytest pilot scenarios in a disposable sandbox. It does **not** run the old sequential `compose-runtime` functional/recovery workflow, because those scripts still depend on shared `/tmp/clinic-ci-*` IDs, fixed ports and destructive state changes. Their CI job is preserved until assertion-level parity is proven.
+This now runs all existing independently selectable Java/Python unit suites followed by the Stage 3 and Stage 4 black-box pytest scenarios in a disposable sandbox. It does **not** run the old sequential `compose-runtime` functional/recovery workflow, because those scripts still depend on shared `/tmp/clinic-ci-*` IDs, fixed ports and destructive state changes. Their CI job is preserved until assertion-level parity is proven.
 
-The command `all` is the **non-destructive local selection**, including the initial system pilots; it is not a claim that every legacy CI integration/recovery scenario is safely runnable locally. `pytest` must first be installed as described in [the Stage 3 runbook](system-test-pilots.md).
+The command `all` is the **non-destructive local selection**, including the expanded functional system tests; it is not a claim that every legacy CI integration/recovery scenario is safely runnable locally. `pytest` must first be installed as described in [the Stage 3 runbook](system-test-pilots.md).
 
 ## Independent system tests (Stage 3)
 
@@ -90,7 +90,7 @@ python3 scripts/test_runner.py system --test test_lab_order.py
 python3 scripts/test_runner.py system
 ~~~
 
-Each invocation creates its own synthetic-data sandbox and runs the selected scenario(s) independently. See [Stage 3 pilots](system-test-pilots.md) for scope, timing, dependencies and remaining assertion-coverage gaps. `--preserve-on-failure` keeps a failed, owned sandbox for debugging.
+Each invocation creates its own synthetic-data sandbox and runs the selected scenario(s) independently. See [Stage 3 pilots](system-test-pilots.md) and [Stage 4 functional expansion](system-functional-expansion.md) for timing, scope and remaining assertion-coverage gaps. `--preserve-on-failure` keeps a failed, owned sandbox for debugging.
 
 ## Debugging, reports and failure interpretation
 
@@ -115,4 +115,4 @@ A failing JUnit test can be investigated locally with IntelliJ/VS Code and rerun
 
 The server/client and Python unit steps in `.github/workflows/verify-clinic.yml` invoke the same `scripts/test_runner.py unit` commands as local developers. The `sandbox-isolation` CI job invokes the same `scripts/test_runner.py sandbox` entrypoint and uploads sanitized result artifacts. The existing `compose-runtime` job remains unchanged as a legacy full-stack regression, including its **CI-only** Kafka offset reset protection.
 
-**Stage 3:** [the two independent pytest pilots](system-test-pilots.md) now use API/Camunda/database adapters, fixtures and bounded waits. They do not yet establish complete assertion-level parity with Bash. Destructive recovery and migration checks remain unavailable to ordinary local execution. The next step is expanding verified scenario coverage.
+**Stage 4:** The [expanded independent functional suite](system-functional-expansion.md) covers alternative appointment decisions, staff roles, notifications, feedback and checkout alongside the [Stage 3 pilots](system-test-pilots.md). It does not establish full assertion-level parity with Bash. Destructive recovery and migration checks remain unavailable to ordinary local execution; next steps cover browser acceptance, traceability and controlled recovery.

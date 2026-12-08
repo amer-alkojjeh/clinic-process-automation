@@ -55,9 +55,14 @@ class WorkflowDriver:
         return self.api.post(f"/client/treatments/{case.treatment_id}/clinic-review",
                              {"approved": approved}, actor_id=actor_id)
 
-    def decide(self, case, actor_id, comments="Synthetic clinic confirmation"):
+    def decide(self, case, actor_id, comments="Synthetic clinic confirmation",
+               proposed_date=None, proposed_time=None):
+        payload = {"comments": comments}
+        if proposed_date is not None or proposed_time is not None:
+            payload.update({"proposedDate": proposed_date,
+                            "proposedTime": proposed_time})
         return self.api.post(f"/client/treatments/{case.treatment_id}/clinic-decision",
-                             {"comments": comments}, actor_id=actor_id)
+                             payload, actor_id=actor_id)
 
     def respond(self, case, accepted=True, user_id=None, expected=200):
         return self.api.post(f"/client/treatments/{case.treatment_id}/patient-response",
@@ -68,6 +73,37 @@ class WorkflowDriver:
         uid = case.user_id if user_id is None else user_id
         return self.api.get(f"/client/treatments/{case.treatment_id}?userId={uid}",
                             expected=expected)
+
+    def feedback_available(self, case, user_id=None, expected=200):
+        uid = case.user_id if user_id is None else user_id
+        return self.api.get(
+            f"/client/treatments/{case.treatment_id}/feedback-availability?userId={uid}",
+            expected=expected)
+
+    def submit_feedback(self, case, user_id=None, rating="Excellent",
+                        comments="Synthetic quality check", expected=204):
+        uid = case.user_id if user_id is None else user_id
+        return self.api.post(f"/client/treatments/{case.treatment_id}/feedback",
+                             {"userId": uid, "rating": rating, "comments": comments},
+                             expected=expected)
+
+    def invoice(self, case, user_id=None, expected=200):
+        uid = case.user_id if user_id is None else user_id
+        return self.api.get(f"/client/treatments/{case.treatment_id}/invoice?userId={uid}",
+                            expected=expected)
+
+    def notifications(self, case, user_id=None):
+        uid = case.user_id if user_id is None else user_id
+        return self.api.get(f"/client/notifications?userId={uid}")
+
+    def mark_notification_read(self, notification_id, user_id, expected=204):
+        if type(notification_id) is not int or notification_id <= 0:
+            raise ValueError("Invalid notification ID")
+        if type(user_id) is not int or user_id < 0:
+            raise ValueError("Invalid notification owner ID")
+        return self.api.request("POST",
+                                f"/client/notifications/{notification_id}/read?userId={user_id}",
+                                expected=expected)
 
 
 def wait_until(read, matches, *, label, timeout=30, interval=0.5):

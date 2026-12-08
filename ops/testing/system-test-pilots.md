@@ -61,4 +61,4 @@ Test artifacts under ignored `tests/reports/<run>/` include: `summary.json`, `ob
 5. The existing CI jobs still pass unchanged, and the new pilot CI job passes at the exact same commit.
 6. On failure, JUnit XML and sanitized diagnostics persist outside the deleted disposable environment.
 
-**Future milestone:** broaden the API scenarios until assertion-level coverage parity is proven. Introduce real browser tests and controlled recovery independently; do not prematurely remove Bash regression coverage.
+**Stage 4 extension:** [Independent functional system coverage](system-functional-expansion.md) adds alternative decisions, notifications, staff authorization and feedback/checkout tests. The original Stage 3 pilots remain intact. Complete assertion parity, browser tests and controlled recovery are later milestones; retain all Bash regression coverage until verified.
