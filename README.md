@@ -278,3 +278,9 @@ install or activate background scheduling.
 
 See ops/lab-monitoring-runbook.md for setup, optional scheduling, alert thresholds,
 incident-response guidance and secret-handling requirements.
+
+### Integration readiness and branch acceptance
+
+The GitHub Actions verification workflow now runs for development-branch pushes, pull requests targeting `main`, and pushes to `main` after integration. The workflow can also be requested manually once available from the default branch. Obsolete runs for the same branch or PR are canceled to keep CI results current. No automatic pull request, merge, or deployment is configured.
+
+See `ops/integration-readiness.md` for a human-controlled review and squash-merge checklist, including exact-commit CI verification, commit attribution review, and the distinction between a passing demonstration build and clinical production readiness.

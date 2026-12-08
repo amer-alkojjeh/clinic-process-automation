@@ -3,7 +3,18 @@ name: Verify clinic modules
 on:
   push:
     branches:
+      - main
       - fix/verified-defects-2026-12-07
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Superseded commits should not keep building the full Docker stack.
+# PR validation and push validation use separate groups.
+concurrency:
+  group: verify-clinic-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
