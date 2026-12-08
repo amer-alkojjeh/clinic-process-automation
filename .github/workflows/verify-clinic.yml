@@ -164,16 +164,12 @@ jobs:
 
           # Consume from the dedicated quarantine topic; fail if the message
           # never arrives (previously malformed events could retry indefinitely).
-          dead_letter=""
-          for attempt in $(seq 1 15); do
-            dead_letter=$(docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-consumer.sh \
-              --bootstrap-server kafka:9092 --topic order-topic.DLT \
-              --from-beginning --max-messages 1 --timeout-ms 1500 2>/dev/null || true)
-            if [ "$dead_letter" = '{not-json' ]; then
-              break
-            fi
-            sleep 1
-          done
+          # A new Kafka console consumer needs time for startup and partition
+          # assignment. Repeated 1.5-second consumers previously timed out even
+          # when the DLT offset proved that the record had been published.
+          dead_letter=$(docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-consumer.sh \
+            --bootstrap-server kafka:9092 --topic order-topic.DLT \
+            --from-beginning --max-messages 1 --timeout-ms 20000 2>/dev/null || true)
           if [ "$dead_letter" != '{not-json' ]; then
             echo "Kafka DLT verification failed; captured record: [$dead_letter]" >&2
             echo "Input topic offsets:" >&2
