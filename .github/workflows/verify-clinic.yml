@@ -21,6 +21,8 @@ jobs:
           cache-dependency-path: clinic-server/pom.xml
       - name: Test clinic-server
         run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml verify
+      - name: Test operator DLT replay safeguards
+        run: python3 -m unittest discover -s scripts -p 'test_lab_dead_letter_replay.py'
 
   client-tests:
     runs-on: ubuntu-latest
@@ -181,6 +183,24 @@ jobs:
             exit 1
           fi
           echo "Malformed lab event reached the dedicated Kafka dead-letter topic."
+
+      - name: Reject dead-letter replay of completed laboratory order
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          order_id=$(cat /tmp/clinic-ci-lab-order-id)
+          treatment_id=$(cat /tmp/clinic-ci-lab-treatment-id)
+          python3 -c 'import json,sys; print(json.dumps({"orderId":sys.argv[1],"treatmentId":int(sys.argv[2]),"treatmentType":"Teeth Whitening"}))' "$order_id" "$treatment_id" > /tmp/clinic-ci-replay.json
+          if python3 scripts/replay-lab-dead-letter.py \
+              --event /tmp/clinic-ci-replay.json --source-partition 0 --source-offset 0 \
+              --accept-unparseable-source > /tmp/clinic-ci-replay-output.txt 2>&1; then
+            echo "Unsafe replay preview accepted a completed lab order." >&2
+            exit 1
+          fi
+          grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt
+          echo "Replay guard correctly rejected a completed laboratory order."
 
       - name: Verify Kafka broker and consumer restart recovery
         run: bash scripts/verify-kafka-recovery.sh

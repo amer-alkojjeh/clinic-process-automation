@@ -220,3 +220,13 @@ A separate CI scenario stops only the Kafka broker while the clinic server remai
 ### Queued lab order recovery during an outage
 
 CI now confirms a new special-treatment appointment through the real patient and clinic APIs, stops Kafka before the appointment timer, verifies its laboratory order remains QUEUED in PostgreSQL, restarts Kafka, and verifies a single simulated laboratory process completes the order. The test uses synthetic data and does not imply product delivery.
+
+### Operator-controlled laboratory dead-letter replay
+
+The single-broker development stack includes scripts/replay-lab-dead-letter.py. Default behavior is a validation-only dry run: select an exact order-topic.DLT partition and offset, and supply a human-reviewed replacement JSON event containing exactly orderId, treatmentId and treatmentType. The tool reads the source, checks matching identity when possible, and verifies the event against the persisted lab_orders row. Only QUEUED or PUBLISHED orders are replayable. PROCESSING and LAB_WORKFLOW_COMPLETED orders are rejected to prevent uncertain or duplicate fulfillment.
+
+Export POSTGRES_USER and POSTGRES_DB from .env, then create a corrected event JSON file and run:
+
+    python3 scripts/replay-lab-dead-letter.py --event /tmp/corrected-event.json --source-partition 0 --source-offset 0
+
+If the original DLT record is unparseable or lacks correlation fields, use --accept-unparseable-source only after independently reviewing that association. A successful dry run is not permission to publish. Actual publication requires all of --publish, --confirm-reviewed and --audit-log /path/outside/repo/lab-replays.jsonl. The log records source location, hashes, order ID, and submission result without storing the event body. This local JSONL file is not a tamper-proof compliance audit; production replay requires approval policy, access controls, secure retention and monitoring. The script never automatically republishes poison messages and does not reconcile PROCESSING orders or prove final consumer completion.
