@@ -45,8 +45,8 @@ def inspect(root=ROOT, contract=CONTRACT):
     if ledger.get("schema_version") != 1 or not isinstance(ledger.get("entries"), list):
         raise ParityError("Unsupported legacy ledger schema")
     sources = ledger.get("legacy_sources")
-    if not isinstance(sources, list) or set(
-            x.get("path") for x in sources if isinstance(x, dict)) != LEGACY_PATHS
+    if (not isinstance(sources, list)
+            or set(x.get("path") for x in sources if isinstance(x, dict)) != LEGACY_PATHS
             or len(sources) != len(LEGACY_PATHS)):
         raise ParityError("All seven legacy scripts must remain under protection")
     source_text = {}
