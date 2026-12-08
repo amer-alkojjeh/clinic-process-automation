@@ -9,9 +9,9 @@ registration=$(curl -fsS -H "Content-Type: application/json" --data "{\"email\":
 user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
 curl -fsS -H "Content-Type: application/json" --data "{\"email\":\"$email\",\"password\":\"ci-only\"}" "$base_url/client/login" >/dev/null
 appointment=$(date -u -d '+3 minutes' '+%F %H:%M')
-appointment_date=\${appointment% *}
-appointment_time=\${appointment#* }
-treatment_json=$(curl -fsS -H "Content-Type: application/json" --data "{\"userId\":$user_id,\"type\":\"Teeth Whitening\",\"date\":\"\${appointment_date}T00:00:00.000Z\",\"time\":\"\${appointment_time}:00\",\"notes\":\"Queued Kafka recovery CI scenario\"}" "$base_url/client/request-treatment")
+appointment_date=${appointment% *}
+appointment_time=${appointment#* }
+treatment_json=$(curl -fsS -H "Content-Type: application/json" --data "{\"userId\":$user_id,\"type\":\"Teeth Whitening\",\"date\":\"${appointment_date}T00:00:00.000Z\",\"time\":\"${appointment_time}:00\",\"notes\":\"Queued Kafka recovery CI scenario\"}" "$base_url/client/request-treatment")
 treatment_id=$(printf '%s' "$treatment_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
 curl -fsS -H "Content-Type: application/json" --data '{"approved":true}' "$base_url/client/treatments/$treatment_id/clinic-review" >/dev/null
 curl -fsS -H "Content-Type: application/json" --data '{"comments":"CI Kafka outage before lab order"}' "$base_url/client/treatments/$treatment_id/clinic-decision" >/dev/null
