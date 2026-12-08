@@ -36,9 +36,9 @@ The new `make test-all` now includes the two system pilots after all existing Ja
 
 **AT-04, `test_appointment.py`:** create one patient and its BPMN process, request a routine appointment, assert clinic review and confirmation tasks, sign staff review/decision, observe patient confirmation correlation, reject non-owner read/response, accept the appointment, and verify persisted API state plus patient/clinic process variables.
 
-**AT-08, `test_lab_order.py`:** create a separate patient and a Teeth Whitening request three minutes in the future; confirm with staff and patient; ensure no premature lab order, then wait (bounded) for one durable `LAB_WORKFLOW_COMPLETED` lab order from the real Camunda special-treatment timer via Kafka. Verify treatment description, unspecified product ID, publication/completion timestamps, exactly one lab Camunda process, clinic process completion, no second clinic review and still-confirmed patient treatment.
+**AT-08, `test_lab_order.py`:** create a separate patient with a Teeth Whitening appointment three minutes in the future; verify no premature lab order **before patient acceptance**; then confirm acceptance and wait (bounded) for one durable `LAB_WORKFLOW_COMPLETED` lab order via the real clinic BPMN/Kafka path. Verify treatment description, unspecified product ID, publication/completion timestamps, exactly one lab Camunda process, clinic process completion, no second clinic review and still-confirmed patient treatment.
 
-The laboratory scenario deliberately takes approximately three minutes of runtime due to the actual BPMN timer. It is not replaced with a timer mock. It does **not** claim physical laboratory fulfilment, real product ordering or shipment.
+**Timing distinction from the verified BPMN:** the clinic process has a `TimerCatchEvent_Wait1Sec` configured to `PT1S`; its simulated special-treatment/lab path can complete **before** the appointment time. The patient's separate `${duration}` timer governs the later feedback sequence. The system pilot therefore usually completes quickly, not after three minutes. The test exercises the real running model without timer mocks; it does **not** claim physical laboratory fulfilment, real product ordering or shipment.
 
 ## Migration and coverage parity policy
 

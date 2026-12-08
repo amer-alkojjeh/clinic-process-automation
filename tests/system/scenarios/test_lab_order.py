@@ -1,7 +1,8 @@
 """Pilot AT-08: real BPMN -> Kafka -> simulated lab completion.
 
-This test deliberately waits for the real appointment timer. It must remain
-separate from Kafka outage/replay tests, which are still CI-restricted.
+The clinic BPMN uses a one-second demonstration wait on its special-treatment
+path; the separately scheduled appointment time governs patient-side feedback.
+This test remains separate from CI-restricted Kafka outage/replay tests.
 """
 from tests.system.framework.workflow import wait_until
 
@@ -12,18 +13,20 @@ def test_special_treatment_persists_one_completed_lab_order(
 
     assert driver.review(case, staff_id)["status"] == "AWAITING_CLINIC_DECISION"
     assert driver.decide(case, staff_id)["status"] == "AWAITING_PATIENT_RESPONSE"
+
+    # No lab order may exist before the patient accepts. After acceptance the
+    # clinic model has only a PT1S simulated wait, so avoid a flaky post-accept
+    # assertion that would race the asynchronous BPMN job executor.
+    assert database.lab_orders(case.treatment_id) == []
     assert driver.respond(case)["status"] == "CONFIRMED"
     assert driver.treatment(case)["status"] == "CONFIRMED"
-
-    # No laboratory order should be created until the special-treatment timer.
-    assert database.lab_orders(case.treatment_id) == []
 
     rows = wait_until(
         lambda: database.lab_orders(case.treatment_id),
         lambda orders: len(orders) == 1 and
         orders[0].status == "LAB_WORKFLOW_COMPLETED",
         label="persisted Kafka laboratory workflow completion",
-        timeout=270, interval=2,
+        timeout=90, interval=1,
     )
     assert len(rows) == 1
     order = rows[0]
