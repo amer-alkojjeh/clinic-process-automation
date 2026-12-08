@@ -216,3 +216,7 @@ The Docker CI workflow now stops the clinic server and the single Kafka broker, 
 ### Live Kafka broker outage rehearsal
 
 A separate CI scenario stops only the Kafka broker while the clinic server remains running. It verifies the application's Camunda REST endpoint and previously completed lab order remain available, restarts Kafka without restarting the server, and checks that the original consumer processes a new invalid record into the dead-letter topic. Replaying a completed laboratory event must not create another lab process. This tests live reconnection in a single-broker development deployment, not availability guarantees for a production Kafka cluster or pending orders created while disconnected.
+
+### Queued lab order recovery during an outage
+
+CI now confirms a new special-treatment appointment through the real patient and clinic APIs, stops Kafka before the appointment timer, verifies its laboratory order remains QUEUED in PostgreSQL, restarts Kafka, and verifies a single simulated laboratory process completes the order. The test uses synthetic data and does not imply product delivery.

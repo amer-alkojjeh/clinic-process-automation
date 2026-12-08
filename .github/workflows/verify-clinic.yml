@@ -188,6 +188,9 @@ jobs:
       - name: Verify live clinic consumer reconnects after Kafka outage
         run: bash scripts/verify-live-kafka-recovery.sh
 
+      - name: Verify queued lab order delivery after broker outage
+        run: bash scripts/verify-queued-order-recovery.sh
+
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh
 
