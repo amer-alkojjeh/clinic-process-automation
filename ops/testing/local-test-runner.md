@@ -1,6 +1,6 @@
 # Local test runner — Stage 2
 
-**Status:** Local unit/sandbox runner implemented (Stage 2), independent pytest pilot scenarios added (Stage 3), and expanded independent functional scenarios added (Stage 4). **Full Bash assertion parity not yet established.**
+**Status:** Local unit/sandbox runner implemented (Stage 2), independent pytest functional scenarios added (Stages 3–4), and optional real-browser acceptance added (Stage 5). **Full Bash assertion parity not yet established.**
 
 The runner is intentionally written in Python's standard library. The existing Java module suites remain in JUnit/Maven; the Python operations tests remain `unittest`. Stages 3–4 add independent `pytest` black-box functional scenarios. Browser E2E and controlled destructive recovery remain future milestones.
 
@@ -91,6 +91,25 @@ python3 scripts/test_runner.py system
 ~~~
 
 Each invocation creates its own synthetic-data sandbox and runs the selected scenario(s) independently. See [Stage 3 pilots](system-test-pilots.md) and [Stage 4 functional expansion](system-functional-expansion.md) for timing, scope and remaining assertion-coverage gaps. `--preserve-on-failure` keeps a failed, owned sandbox for debugging.
+
+## Real-browser acceptance (Stage 5, optional)
+
+The separate [Playwright Chromium suite](browser-acceptance.md) executes rendered patient/staff portal flows. It requires the optional pinned Python dependencies and a local Chromium installation:
+
+~~~bash
+python3 -m pip install -r tests/requirements-browser.txt
+python3 -m playwright install --with-deps chromium
+python3 scripts/test_runner.py doctor --scope browser
+
+python3 scripts/test_runner.py browser
+python3 scripts/test_runner.py browser --test test_patient_auth.py
+python3 scripts/test_runner.py browser --test test_staff_portal.py
+# Or make test-browser, make test-browser-auth, make test-browser-staff
+~~~
+
+`--run-id RUN_ID` verifies an existing owned stack without deleting it; `--preserve-on-failure` allows manual debugging of newly owned test resources. The browser test runner uses the same restricted source-file selectors, per-run reports, dynamically published localhost ports and verified cleanup as the API suite. `CLINIC_TEST_HEADED=1` runs Chromium in headed mode when a desktop display is available.
+
+**The original `make test-all` does not run Chromium.** Browser acceptance is a separate, optional local quality gate and an explicit CI job, so API/unit tests stay available when Playwright is not installed.
 
 ## Debugging, reports and failure interpretation
 

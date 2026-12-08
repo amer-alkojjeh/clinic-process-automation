@@ -2,7 +2,7 @@
 
 Scenario expected values and assertions remain in test modules.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import secrets
 import time
@@ -15,6 +15,8 @@ class Case:
     patient_process_id: str
     clinic_process_id: str
     patient_email: str
+    # Generated sandbox-only secret, omitted from pytest object repr/logging.
+    patient_password: str = field(default="", repr=False)
 
 
 class WorkflowDriver:
@@ -49,7 +51,7 @@ class WorkflowDriver:
         if type(record.get("id")) is not int:
             raise AssertionError("New treatment has no ID")
         return Case(reg["id"], record["id"], record["patientProcessInstanceId"],
-                    record["processInstanceId"], email)
+                    record["processInstanceId"], email, password)
 
     def review(self, case, actor_id, approved=True):
         return self.api.post(f"/client/treatments/{case.treatment_id}/clinic-review",

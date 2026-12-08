@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Unified local/CI test runner for current independent suites and sandbox smoke.
 
-Stage 3: adds independent pytest system scenarios to the existing unit/sandbox
-runner. Destructive legacy Kafka/migration tests remain CI-restricted.
+Stage 5: independent browser acceptance in real Chromium in addition to
+existing unit, system and sandbox suites. Destructive recovery remains CI-only.
 """
 import argparse
 import base64
@@ -128,6 +128,22 @@ def system_command(test="all", report_dir=None):
     if report_dir is not None:
         command.append("--junitxml=" + str(report_dir / "system-junit.xml"))
     return command
+
+
+def browser_command(test="all", report_dir=None):
+    """Select only committed browser scenario files/functions, never raw pytest flags."""
+    root = ROOT / "tests" / "browser" / "scenarios"
+    if test == "all":
+        target = str(root.relative_to(ROOT))
+    else:
+        match = SYSTEM_TARGET.fullmatch(test)
+        if not match or not (root / match.group(1)).is_file():
+            raise RunnerError("Unknown or unsafe browser test selector")
+        target = f"tests/browser/scenarios/{test}"
+    cmd = [sys.executable, "-m", "pytest", "-q", "-ra", target]
+    if report_dir is not None:
+        cmd.append("--junitxml=" + str(report_dir / "browser-junit.xml"))
+    return cmd
 
 
 def run_command(label, command, report_dir, hidden=(), env=None):
@@ -274,19 +290,27 @@ def capture_failure_evidence(manifest, folder):
 
 
 def run_sandbox(which="all", existing_id=None, preserve_on_failure=False,
-                system_test=None):
+                system_test=None, browser_test=None):
     if existing_id and preserve_on_failure:
         raise RunnerError("--preserve-on-failure applies only to newly created runs")
-    if system_test is not None:
-        system_command(system_test)  # Reject bad selector before allocating Docker.
+    if system_test is not None and browser_test is not None:
+        raise RunnerError("System and browser selections must run separately")
+    selected = browser_test if browser_test is not None else system_test
+    command_for = browser_command if browser_test is not None else system_command
+    if selected is not None:
+        command_for(selected)  # Reject bad selectors before allocating Docker.
         if sys.version_info < (3, 10):
-            raise RunnerError("Python 3.10+ is required for the pinned pytest system suite")
+            raise RunnerError("Python 3.10+ is required for pytest acceptance suites")
         if importlib.util.find_spec("pytest") is None:
-            raise RunnerError("pytest is missing; install tests/requirements-system.txt")
-    folder, result = new_report("system" if system_test is not None else "sandbox")
+            raise RunnerError("pytest is missing; install the test requirements")
+        if browser_test is not None and importlib.util.find_spec("playwright") is None:
+            raise RunnerError("Playwright is missing; install tests/requirements-browser.txt")
+    mode = "browser" if browser_test is not None else (
+        "system" if system_test is not None else "sandbox")
+    folder, result = new_report(mode)
     result["check"] = which
-    if system_test is not None:
-        result["system_test"] = system_test
+    if selected is not None:
+        result[mode + "_test"] = selected
     run_id = existing_id
     owned_by_runner = existing_id is None
     status = 1
@@ -311,18 +335,22 @@ def run_sandbox(which="all", existing_id=None, preserve_on_failure=False,
             print("PASSED " + item)
         result["steps"].append({"name": "sandbox-readiness", "status": "PASSED",
                                 "observations": observed})
-        if system_test is not None:
-            if importlib.util.find_spec("pytest") is None:
-                raise RunnerError("pytest is missing; install tests/requirements-system.txt")
+        if selected is not None:
             secrets_to_hide = [isolated_values(manifest).get(k, "")
                                for k in test_env.KEYS]
             env = test_env.environ(manifest)
             env["CLINIC_TEST_RUN_ID"] = manifest["run_id"]
-            tested = run_command("system-pytest", system_command(system_test, folder),
+            if browser_test is not None:
+                # The browser fixture stores sanitized failure screenshots here.
+                # This directory is owned by this invocation, not the Compose stack.
+                env["CLINIC_TEST_REPORT_DIR"] = str(folder.resolve())
+            label = "browser-pytest" if browser_test is not None else "system-pytest"
+            tested = run_command(label, command_for(selected, folder),
                                  folder, hidden=secrets_to_hide, env=env)
             result["steps"].append(tested)
             if tested["exit_code"] != 0:
-                raise RunnerError("System pytest scenario failed; review system-pytest.log")
+                raise RunnerError(f"{mode.title()} pytest scenario failed; "
+                                  f"review {label}.log")
         status = 0
     except (RunnerError, test_env.SandboxError, OSError, ValueError, KeyError,
             KeyboardInterrupt) as exc:
@@ -360,7 +388,7 @@ def run_sandbox(which="all", existing_id=None, preserve_on_failure=False,
 
 
 def doctor(scope="all"):
-    if scope not in ("all", "unit", "sandbox", "system"):
+    if scope not in ("all", "unit", "sandbox", "system", "browser"):
         raise RunnerError("Unknown doctor scope")
     if sys.version_info < (3, 9):
         raise RunnerError("Python 3.9+ required")
@@ -371,15 +399,19 @@ def doctor(scope="all"):
             if executable is None:
                 raise RunnerError(f"{tool} missing from PATH")
             print(f"{tool}: {executable}")
-    if scope in ("all", "sandbox", "system"):
+    if scope in ("all", "sandbox", "system", "browser"):
         context, daemon = test_env.prerequisites()
         print(f"Docker Compose: available (context={context}; daemon={daemon})")
-    if scope in ("all", "system"):
+    if scope in ("all", "system", "browser"):
         if sys.version_info < (3, 10):
-            raise RunnerError("Python 3.10+ is required for the pinned pytest system suite")
+            raise RunnerError("Python 3.10+ is required for pytest test suites")
         if importlib.util.find_spec("pytest") is None:
-            raise RunnerError("pytest is missing; install tests/requirements-system.txt")
+            raise RunnerError("pytest is missing; install the test requirements")
         print("pytest: available")
+    if scope == "browser":
+        if importlib.util.find_spec("playwright") is None:
+            raise RunnerError("Playwright is missing; install tests/requirements-browser.txt")
+        print("Playwright Python: available (Chromium must be installed separately)")
     return 0
 
 
@@ -398,8 +430,14 @@ def main(argv=None):
                         help="test_appointment.py, test_lab_order.py or a test function selector")
     system.add_argument("--run-id", help="Reuse an already owned running sandbox")
     system.add_argument("--preserve-on-failure", action="store_true")
+    browser = sub.add_parser("browser", help="Run real Chromium web-portal acceptance cases")
+    browser.add_argument("--test", default="all",
+                         help="test_patient_auth.py or test_file.py::test_function")
+    browser.add_argument("--run-id", help="Reuse an already owned running sandbox")
+    browser.add_argument("--preserve-on-failure", action="store_true")
     check = sub.add_parser("doctor", help="Inspect tools required for a suite")
-    check.add_argument("--scope", choices=("all", "unit", "sandbox", "system"), default="all")
+    check.add_argument("--scope", choices=("all", "unit", "sandbox", "system", "browser"),
+                       default="all")
     sub.add_parser("all", help="Run unit suites then isolated smoke, no destructive tests")
     args = parser.parse_args(argv)
     try:
@@ -412,6 +450,9 @@ def main(argv=None):
         if args.action == "system":
             return run_sandbox("all", args.run_id, args.preserve_on_failure,
                                system_test=args.test)
+        if args.action == "browser":
+            return run_sandbox("all", args.run_id, args.preserve_on_failure,
+                               browser_test=args.test)
         if run_units() != 0:
             print("Unit suite failure; system scenarios not started", file=sys.stderr)
             return 1

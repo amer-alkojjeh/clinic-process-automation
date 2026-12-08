@@ -77,4 +77,4 @@ Source line ranges refer to the unmodified baseline shell script. These represen
 5. The CI job runs exactly the developer system-test entrypoint and uploads sanitized JUnit and diagnostics.
 6. Negative outcomes remain explicit: unauthorized HTTP results, wrong-owner reads, duplicate submissions and terminal states.
 
-**Remaining milestones:** Browser acceptance, the full assertion-parity matrix, restricted local recovery/migration tests, reliability/parallel-isolation verification and performance/security quality gates. Passing the demo tests is not clinical production certification.
+**Stage 5 extension:** [Real-browser Playwright acceptance](browser-acceptance.md) now addresses patient/staff rendered forms, login/cookie/CSRF, appointment decisions, feedback and checkout. Remaining milestones include cross-browser/accessibility validation, full assertion-parity review, restricted local recovery/migration tests, reliability/parallel-isolation and performance/security gates. Passing the demo tests is not clinical production certification.

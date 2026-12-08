@@ -38,3 +38,21 @@ test-appointment:
 
 test-lab:
 	$(PYTHON) scripts/test_runner.py system --test test_lab_order.py
+
+# Stage 5: optional real Chromium acceptance (requires browser dependencies).
+.PHONY: test-browser test-browser-auth test-browser-clinic test-browser-staff test-browser-checkout
+
+test-browser:
+	$(PYTHON) scripts/test_runner.py browser
+
+test-browser-auth:
+	$(PYTHON) scripts/test_runner.py browser --test test_patient_auth.py
+
+test-browser-clinic:
+	$(PYTHON) scripts/test_runner.py browser --test test_clinic_decision.py
+
+test-browser-staff:
+	$(PYTHON) scripts/test_runner.py browser --test test_staff_portal.py
+
+test-browser-checkout:
+	$(PYTHON) scripts/test_runner.py browser --test test_feedback_checkout_ui.py
