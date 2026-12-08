@@ -213,7 +213,7 @@ jobs:
       - name: Verify live clinic consumer reconnects after Kafka outage
         run: bash scripts/verify-live-kafka-recovery.sh
 
-      - name: Verify queued lab order delivery after broker outage
+      - name: Verify queued lab order survives broker outage and unclean server shutdown
         run: bash scripts/verify-queued-order-recovery.sh
 
       - name: Verify crash-window replay after unclean server shutdown

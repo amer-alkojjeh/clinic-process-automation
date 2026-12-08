@@ -219,7 +219,7 @@ A separate CI scenario stops only the Kafka broker while the clinic server remai
 
 ### Queued lab order recovery during an outage
 
-CI now confirms a new special-treatment appointment through the real patient and clinic APIs, stops Kafka before the appointment timer, verifies its laboratory order remains QUEUED in PostgreSQL, restarts Kafka, and verifies a single simulated laboratory process completes the order. The test uses synthetic data and does not imply product delivery.
+CI confirms a new special-treatment appointment through the real patient and clinic APIs, stops Kafka before the appointment timer, and verifies its laboratory order remains QUEUED in PostgreSQL. With Kafka still offline, the test forcibly kills the clinic server (SIGKILL) and verifies the committed QUEUED order survives. It then restarts Kafka and the clinic server, and verifies a single simulated laboratory process completes the order. This exercises persistence across an unclean publisher shutdown before successful Kafka delivery, using only synthetic data. It does not imply product delivery, Kafka/PostgreSQL atomicity, or durability following actual host power loss.
 
 ### Operator-controlled laboratory dead-letter replay
 

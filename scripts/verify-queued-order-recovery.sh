@@ -53,6 +53,17 @@ done
 if [ "$queued" != true ]; then echo "BPMN did not persist QUEUED order during outage" >&2; docker compose logs --no-color --tail=100 clinic-server; exit 1; fi
 order_id=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT order_id FROM lab_orders WHERE treatment_id=$treatment_id" | tr -d '[:space:]')
 test -n "$order_id"
+
+# A crash before publishing must not erase the committed outbox-style row.
+# Kafka remains down while the clinic service is killed without graceful shutdown.
+echo "SIGKILL clinic-server with a persisted QUEUED order while Kafka is offline."
+docker compose kill -s SIGKILL clinic-server
+persisted_state=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT status FROM lab_orders WHERE order_id='$order_id'" | tr -d '[:space:]')
+test "$persisted_state" = "QUEUED" || {
+  echo "Queued laboratory order did not survive the unclean server shutdown: $persisted_state" >&2
+  exit 1
+}
+
 docker compose start kafka
 ready=false
 for attempt in $(seq 1 60); do
@@ -60,6 +71,26 @@ for attempt in $(seq 1 60); do
   sleep 2
 done
 test "$ready" = true
+
+# Resume the scheduled publisher after both the database and Kafka recover.
+docker compose start clinic-server
+server_ready=false
+for attempt in $(seq 1 90); do
+  response=$(command curl --silent --fail --max-time 10 --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" \
+    "$base_url/engine-rest/process-definition?key=lab_process" 2>/dev/null || true)
+  if [ -n "$response" ] &&
+      printf '%s' "$response" | python3 -c 'import json,sys; v=json.load(sys.stdin); assert any(x.get("key")=="lab_process" for x in v)' 2>/dev/null; then
+    server_ready=true
+    break
+  fi
+  sleep 2
+done
+if [ "$server_ready" != true ]; then
+  echo "Clinic server did not recover from an unclean shutdown with a queued lab order." >&2
+  docker compose logs --no-color --tail=120 clinic-server
+  exit 1
+fi
+
 completed=false
 for attempt in $(seq 1 90); do
   state=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT status FROM lab_orders WHERE treatment_id=$treatment_id" | tr -d '[:space:]')
@@ -71,4 +102,4 @@ count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_D
 test "$count" = "1"
 history=$(curl -fsS --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
 printf '%s' "$history" | python3 -c 'import json,sys; vals=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get("value")==oid for x in vals)==1, "Duplicate lab process"' "$order_id"
-echo "Queued order persisted during Kafka outage and completed once after recovery."
+echo "Queued order survived Kafka outage and SIGKILL of the publisher, then completed once after recovery."
