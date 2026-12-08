@@ -4,6 +4,28 @@ set -a
 . ./.env
 set +a
 base_url="http://localhost:$SERVER_PORT"
+
+# The clinic backend's /client routes require the internal service token.
+curl() {
+  command curl -H "X-Clinic-Internal-Token: $CLINIC_INTERNAL_TOKEN" "$@"
+}
+
+# Staff actions additionally require HMAC-attested identity. Use the same
+# request contract as runtime-workflow-smoke.sh, with no bypass of authorization.
+staff_id=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -tAc "SELECT id FROM clinic_staff_accounts WHERE username = lower('$CLINIC_STAFF_USERNAME');" | tr -d '[:space:]')
+test -n "$staff_id"
+clinic_post() {
+  local request_path="$1" payload="$2" timestamp signature
+  timestamp=$(date +%s)
+  signature=$(python3 -c 'import sys,os,hmac,hashlib,base64; actor,stamp,method,path=sys.argv[1:]; body="\n".join((actor,stamp,method.upper(),path)); digest=hmac.new(os.environ["CLINIC_STAFF_ASSERTION_SECRET"].encode(),body.encode(),hashlib.sha256).digest(); print(base64.urlsafe_b64encode(digest).rstrip(b"=").decode())' "$staff_id" "$timestamp" "POST" "$request_path")
+  curl -fsS -H "Content-Type: application/json" \
+    -H "X-Clinic-Staff-Id: $staff_id" \
+    -H "X-Clinic-Staff-Timestamp: $timestamp" \
+    -H "X-Clinic-Staff-Signature: $signature" \
+    --data "$payload" "$base_url$request_path" >/dev/null
+}
+
 email="ci-queued-recovery-$(date +%s%N)-$RANDOM@example.invalid"
 registration=$(curl -fsS -H "Content-Type: application/json" --data "{\"email\":\"$email\",\"userName\":\"CI Queued Recovery\",\"password\":\"ci-only\",\"phoneNumber\":\"0000000000\"}" "$base_url/client/register")
 user_id=$(printf '%s' "$registration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
@@ -13,8 +35,8 @@ appointment_date=${appointment% *}
 appointment_time=${appointment#* }
 treatment_json=$(curl -fsS -H "Content-Type: application/json" --data "{\"userId\":$user_id,\"type\":\"Teeth Whitening\",\"date\":\"${appointment_date}T00:00:00.000Z\",\"time\":\"${appointment_time}:00\",\"notes\":\"Queued Kafka recovery CI scenario\"}" "$base_url/client/request-treatment")
 treatment_id=$(printf '%s' "$treatment_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
-curl -fsS -H "Content-Type: application/json" --data '{"approved":true}' "$base_url/client/treatments/$treatment_id/clinic-review" >/dev/null
-curl -fsS -H "Content-Type: application/json" --data '{"comments":"CI Kafka outage before lab order"}' "$base_url/client/treatments/$treatment_id/clinic-decision" >/dev/null
+clinic_post "/client/treatments/$treatment_id/clinic-review" '{"approved":true}'
+clinic_post "/client/treatments/$treatment_id/clinic-decision" '{"comments":"CI Kafka outage before lab order"}'
 curl -fsS -H "Content-Type: application/json" --data "{\"userId\":$user_id,\"accepted\":true}" "$base_url/client/treatments/$treatment_id/patient-response" >/dev/null
 curl -fsS "$base_url/client/treatments/$treatment_id?userId=$user_id" | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"]=="CONFIRMED"'
 count=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT COUNT(*) FROM lab_orders WHERE treatment_id=$treatment_id" | tr -d '[:space:]')
