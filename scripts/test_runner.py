@@ -49,6 +49,14 @@ def redact(content, secrets_to_hide=()):
     return content
 
 
+def display_path(path):
+    """Report a readable relative path; self-tests may use external temp dirs."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def private_write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
@@ -71,7 +79,7 @@ def new_report(mode):
     result = {"mode": mode, "run_id": run_id, "started_utc": now(),
               "status": "RUNNING", "steps": []}
     store_result(folder, result)
-    print(f"Test report: {folder.relative_to(ROOT)}", flush=True)
+    print(f"Test report: {display_path(folder)}", flush=True)
     return folder, result
 
 
@@ -128,13 +136,13 @@ def run_command(label, command, report_dir, hidden=()):
             private_write(log_path, combined)
     elapsed = round(time.monotonic() - started, 2)
     if returncode:
-        print(f"FAILED {label} (exit {returncode}); log: {log_path.relative_to(ROOT)}")
+        print(f"FAILED {label} (exit {returncode}); log: {display_path(log_path)}")
         print("\n".join(combined.splitlines()[-18:]))
     else:
         print(f"PASSED {label} ({elapsed}s)")
     return {"name": label, "status": "FAILED" if returncode else "PASSED",
             "exit_code": returncode, "duration_seconds": elapsed,
-            "log": str(log_path.relative_to(ROOT))}
+            "log": display_path(log_path)}
 
 
 def run_units(suite="all", test=None):
