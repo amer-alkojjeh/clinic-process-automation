@@ -24,7 +24,7 @@ class RepeatabilityContracts(unittest.TestCase):
         self.temp = Path(tmp.name)
         self.calls = 0
 
-    def fake_run(self, cleanup="PASSED", test="correct", fixed_id=None):
+    def fake_run(self, cleanup="PASSED", test="correct", fixed_id=None, **_kwargs):
         self.calls += 1
         folder, summary = repeat.test_runner.new_report("system")
         summary.update({"mode": "system", "system_test": repeat.TARGET,
