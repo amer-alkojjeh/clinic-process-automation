@@ -373,6 +373,14 @@ jobs:
       - name: Run independent appointment, notification, staff, feedback and lab scenarios
         run: python3 scripts/test_runner.py system
 
+      - name: Produce strict system requirement traceability
+        if: always()
+        run: |
+          junit=$(find tests/reports -name system-junit.xml -type f -print -quit 2>/dev/null || true)
+          python3 scripts/test_traceability.py --suite system \
+            --junit "${junit:-tests/reports/missing-system-junit.xml}" \
+            --output tests/reports/traceability-system.json --require-pass
+
       - name: Upload independent system test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -408,6 +416,14 @@ jobs:
 
       - name: Exercise actual patient and staff portal in owned browser sandbox
         run: python3 scripts/test_runner.py browser
+
+      - name: Produce strict browser requirement traceability
+        if: always()
+        run: |
+          junit=$(find tests/reports -name browser-junit.xml -type f -print -quit 2>/dev/null || true)
+          python3 scripts/test_traceability.py --suite browser \
+            --junit "${junit:-tests/reports/missing-browser-junit.xml}" \
+            --output tests/reports/traceability-browser.json --require-pass
 
       - name: Upload browser JUnit, screenshots and safe test diagnostics
         if: always()

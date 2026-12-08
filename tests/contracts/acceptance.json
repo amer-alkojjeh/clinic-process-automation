@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "scope_note": "Independent pytest system and browser scenarios only. Legacy Bash, Java tests, destructive recovery, and production requirements are not claimed as covered.",
+  "cases": [
+    {
+      "id": "AT-04",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_appointment.py::test_confirmed_appointment_is_correlated_and_owned",
+      "criterion": "Confirmed appointment has consistent patient, clinic and process ownership"
+    },
+    {
+      "id": "AT-05",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_alternatives.py::test_patient_accepts_alternative_appointment",
+      "criterion": "Patient acceptance of clinic alternative advances the correlated workflow"
+    },
+    {
+      "id": "AT-06",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_alternatives.py::test_patient_declines_alternative_and_cannot_reopen",
+      "criterion": "Declining an alternative ends the workflow and blocks repeated acceptance"
+    },
+    {
+      "id": "AT-07",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_notifications.py::test_clinic_decision_notification_is_unique_and_owned",
+      "criterion": "Clinic decision notification is unique, persistent and owner-restricted"
+    },
+    {
+      "id": "AT-08",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_lab_order.py::test_special_treatment_persists_one_completed_lab_order",
+      "criterion": "Simulated lab integration completes exactly one persistent order and process"
+    },
+    {
+      "id": "AT-09",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_staff_security.py::test_staff_roles_and_disabled_account_are_enforced",
+      "criterion": "Staff roles, disabled accounts and audit attribution are enforced"
+    },
+    {
+      "id": "AT-10",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_feedback_checkout.py::test_feedback_checkout_and_notification_lifecycle",
+      "criterion": "Feedback and demonstration checkout persist with ownership boundaries"
+    },
+    {
+      "id": "UI-01",
+      "suite": "browser",
+      "nodeid": "tests/browser/scenarios/test_patient_auth.py::test_patient_registration_login_csrf_cookie_and_logout",
+      "criterion": "Patient can register, log in, request treatment and log out in Chromium"
+    },
+    {
+      "id": "UI-02",
+      "suite": "browser",
+      "nodeid": "tests/browser/scenarios/test_clinic_decision.py::test_clinic_confirmation_patient_acceptance_and_notification",
+      "criterion": "Clinic approval and patient acceptance work through actual browser forms"
+    },
+    {
+      "id": "UI-03",
+      "suite": "browser",
+      "nodeid": "tests/browser/scenarios/test_staff_portal.py::test_staff_role_admin_and_browser_session_revocation",
+      "criterion": "Staff administration and session revocation work in Chromium"
+    },
+    {
+      "id": "UI-04",
+      "suite": "browser",
+      "nodeid": "tests/browser/scenarios/test_feedback_checkout_ui.py::test_feedback_checkout_ui_and_invoice_owner_boundary",
+      "criterion": "Feedback and draft checkout are rendered and authorization is enforced"
+    }
+  ]
+}
