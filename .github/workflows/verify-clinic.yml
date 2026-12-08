@@ -29,6 +29,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_lab_operations_report.py'
       - name: Test lab alert transitions and delivery safety
         run: python3 -m unittest discover -s scripts -p 'test_lab_alert_dispatch.py'
+      - name: Test one-shot laboratory monitoring check
+        run: python3 -m unittest discover -s scripts -p 'test_lab_ops_check.py'
 
   client-tests:
     runs-on: ubuntu-latest
@@ -262,6 +264,30 @@ jobs:
           assert preview["events"] == [], preview
           assert preview["state_written"] is False, preview
           print("Alert preview was clean; no notification was sent.")
+          PY
+          test ! -e "$temp_dir/alert-state.json"
+          test ! -e "$temp_dir/alert-state.json.lock"
+
+      - name: Verify combined monitoring check remains a dry-run
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          temp_dir=$(mktemp -d)
+          trap 'rm -rf "$temp_dir"' EXIT
+          python3 scripts/lab-ops-check.py \
+            --state-file "$temp_dir/alert-state.json" > "$temp_dir/check.json"
+          python3 - "$temp_dir/check.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              result = json.load(handle)
+          assert result["report"]["status"] == "ok", result
+          assert result["alerts"]["mode"] == "dry_run", result
+          assert result["alerts"]["state_written"] is False, result
+          assert result["alerts"]["events"] == [], result
+          assert result["report"]["kafka"]["lab_consumer_lag"] == 0, result
+          print("The combined report and alert preview completed with no delivery.")
           PY
           test ! -e "$temp_dir/alert-state.json"
           test ! -e "$temp_dir/alert-state.json.lock"

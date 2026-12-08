@@ -265,3 +265,16 @@ By default, the following preview neither sends notifications nor writes state:
 For a configured HTTPS JSON webhook, operators can explicitly set CLINIC_LAB_ALERT_WEBHOOK_URL and optionally CLINIC_LAB_ALERT_WEBHOOK_TOKEN through their secret manager, then add --send to the second command. The target must accept a generic JSON POST with source, observed_at_utc, and events fields. Redirection is rejected; authorization tokens are never printed. State is atomically updated after successful delivery (or when there are no new events), with an exclusive local lock and file permissions of 0600. A delivery failure leaves the prior state unchanged for retry. A crash after delivery but before state persistence can send a duplicate notification; webhook consumers should deduplicate when required.
 
 Run the paired commands through an operator-managed scheduler with a persistent state directory; do not rely on ephemeral CI containers or the clinic HTTP API for operational alerts. CI tests the default offline preview, transition semantics, storage safeguards, and mocked deliveries; it does not send actual notifications. This is a lightweight optional integration point, not a fully configured production monitoring or incident-response platform.
+
+### Single-command laboratory operations check
+
+Use python3 scripts/lab-ops-check.py --state-file /path/outside/repository/alerts.json
+after exporting the Compose database credentials. It runs the existing aggregate
+report and alert preview with a private temporary snapshot and produces combined
+JSON. It is read-only and does not contact any webhook unless --send is supplied.
+With --send and a configured HTTPS webhook, it persists alert state only after
+successful notification delivery or a clean no-event check. The script does not
+install or activate background scheduling.
+
+See ops/lab-monitoring-runbook.md for setup, optional scheduling, alert thresholds,
+incident-response guidance and secret-handling requirements.
