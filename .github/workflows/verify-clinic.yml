@@ -182,6 +182,9 @@ jobs:
           fi
           echo "Malformed lab event reached the dedicated Kafka dead-letter topic."
 
+      - name: Verify Kafka broker and consumer restart recovery
+        run: bash scripts/verify-kafka-recovery.sh
+
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh
 
