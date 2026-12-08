@@ -145,6 +145,10 @@ docker compose down
 docker compose down --volumes
 ~~~
 
+## Test-framework architecture (proposed)
+
+The current Java, Python unittest, Bash integration and GitHub Actions checks are described in [the source-grounded test inventory](ops/testing/existing-test-inventory.md). A locally reproducible, independently debuggable test architecture is specified in [Test framework architecture — RFC 1](ops/testing/test-framework-architecture.md), with [testing boundaries](ops/testing/adr-0001-testing-boundaries.md) and [disposable environment safety](ops/testing/adr-0002-disposable-test-environments.md) as proposed architecture decisions. These documents describe **planned** improvements; they do not mean pytest system tests, Playwright browser tests, or a safe local destructive-test sandbox already exist.
+
 ## Automated verification
 
 The workflow .github/workflows/verify-clinic.yml runs:
