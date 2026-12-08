@@ -21,6 +21,8 @@ jobs:
           cache-dependency-path: clinic-server/pom.xml
       - name: Test clinic-server
         run: mvn --batch-mode --no-transfer-progress -f clinic-server/pom.xml verify
+      - name: Validate crash-window test script syntax
+        run: bash -n scripts/verify-kafka-crash-window.sh
       - name: Test operator DLT replay safeguards
         run: python3 -m unittest discover -s scripts -p 'test_lab_dead_letter_replay.py'
 
@@ -213,6 +215,9 @@ jobs:
 
       - name: Verify queued lab order delivery after broker outage
         run: bash scripts/verify-queued-order-recovery.sh
+
+      - name: Verify crash-window replay after unclean server shutdown
+        run: bash scripts/verify-kafka-crash-window.sh
 
       - name: Rehearse baselining a populated PostgreSQL schema
         run: bash scripts/verify-populated-schema-baseline.sh

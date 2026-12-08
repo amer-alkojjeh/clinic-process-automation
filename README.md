@@ -234,3 +234,9 @@ If the original DLT record is unparseable or lacks correlation fields, use --acc
 ### Lab process error rollback verification
 
 The Docker integration suite also attempts a direct Camunda message start for an order that is already LAB_WORKFLOW_COMPLETED. The synchronous lab completion delegate must reject the operation. The test verifies an error response, no second persisted lab process for that order, and unchanged database status. This covers a delegate-thrown application exception; it does not simulate a crash between database commit and message acknowledgement or prove disaster-recovery behavior.
+
+### Simulated post-commit/pre-offset-ack crash recovery
+
+The CI Docker suite now SIGKILLs clinic-server after its lab order has completed, while preserving PostgreSQL and Kafka. With the consumer inactive, it explicitly rewinds the disposable Kafka consumer group lab to an earlier offset (as if an acknowledgement had been lost), restarts the server, and waits for Kafka message replay. The test checks consumer catch-up, renewed dead-letter quarantine, exactly one historical laboratory process for the original order, and unchanged completed order state.
+
+This script resets offsets and MUST ONLY run in the disposable single-broker CI environment, NEVER in production. It deterministically reproduces the replay consequence of a crash after a database commit but before the Kafka offset acknowledgement; SIGKILL itself is not synchronized to the commit boundary. It does not establish atomic transactions across Kafka and PostgreSQL, actual power-loss durability, or multi-broker failover.
