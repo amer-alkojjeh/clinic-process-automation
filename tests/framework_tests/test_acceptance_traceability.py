@@ -50,7 +50,7 @@ class TraceabilityContracts(unittest.TestCase):
         return path
 
     def test_exact_contract_matches_functions(self):
-        self.assertEqual(len(tr.load_contract(self.root)), 11)
+        self.assertEqual(len(tr.load_contract(self.root)), 19)
         (self.root / "tests/system/scenarios/test_extra.py").write_text("def test_extra(): pass\n")
         with self.assertRaisesRegex(tr.TraceabilityError, "unmapped"):
             tr.load_contract(self.root)
@@ -58,7 +58,7 @@ class TraceabilityContracts(unittest.TestCase):
     def test_system_and_browser_success_are_independent(self):
         system = tr.report("system", self.make_xml("system"), self.root)
         self.assertEqual(system["status"], "PASSED")
-        self.assertEqual(system["counts"]["PASSED"], 7)
+        self.assertEqual(system["counts"]["PASSED"], 15)
         browser = tr.report("browser", self.make_xml("browser"), self.root)
         self.assertEqual(browser["status"], "PASSED")
         self.assertEqual(browser["counts"]["PASSED"], 4)

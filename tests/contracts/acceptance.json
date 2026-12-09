@@ -45,6 +45,54 @@
       "criterion": "Feedback and demonstration checkout persist with ownership boundaries"
     },
     {
+      "id": "AT-11",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_053_development_compose_exposes_local_ports",
+      "criterion": "Development Compose publishes at least one port"
+    },
+    {
+      "id": "AT-12",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_054_development_compose_ports_bind_only_to_loopback",
+      "criterion": "Development Compose binds every published port to IPv4 loopback"
+    },
+    {
+      "id": "AT-13",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_055_owned_postgres_accepts_connections",
+      "criterion": "Owned PostgreSQL accepts a readiness check with its generated database identity"
+    },
+    {
+      "id": "AT-14",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_056_owned_kafka_accepts_client_connections",
+      "criterion": "Owned Kafka broker accepts a client topic-list request"
+    },
+    {
+      "id": "AT-15",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_057_owned_patient_login_page_responds",
+      "criterion": "Patient login route responds successfully over an owned loopback port"
+    },
+    {
+      "id": "AT-16",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_058_059_user_process_is_deployed",
+      "criterion": "Authenticated Camunda lookup discovers the user_process BPMN definition"
+    },
+    {
+      "id": "AT-17",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_058_059_dental_clinic_process_is_deployed",
+      "criterion": "Authenticated Camunda lookup discovers the dental_clinic_process BPMN definition"
+    },
+    {
+      "id": "AT-18",
+      "suite": "system",
+      "nodeid": "tests/system/scenarios/test_ci_readiness.py::test_ci_058_059_lab_process_is_deployed",
+      "criterion": "Authenticated Camunda lookup discovers the lab_process BPMN definition"
+    },
+    {
       "id": "UI-01",
       "suite": "browser",
       "nodeid": "tests/browser/scenarios/test_patient_auth.py::test_patient_registration_login_csrf_cookie_and_logout",

@@ -16,7 +16,7 @@ suite is `tests/framework_tests/test_ci_readiness_contract.py`.
 | P-055 | `pg_isready` succeeds with configured user and database | `test_ci_055_owned_postgres_accepts_connections` executes the same command and checks readiness output | Distinct owned database; stronger output check |
 | P-056 | `kafka-topics.sh --list` can contact `kafka:9092` | `test_ci_056_owned_kafka_accepts_client_connections` invokes the same CLI and treats nonzero exit as failure | Disposable broker; startup timing differs |
 | P-057 | `curl --fail http://localhost/login` succeeds | `test_ci_057_owned_patient_login_page_responds` requires HTTP 200 | Dynamic loopback port and stricter HTTP status than curl without redirect following |
-| P-058 | Basic-auth Camunda JSON query returns an entry with each expected process key | `test_ci_058_059_each_bpmn_definition_is_deployed` matches all three keys | Ephemeral credentials, dynamic test stack |
+| P-058 | Basic-auth Camunda JSON query returns an entry with each expected process key | `test_ci_058_059_user_process_is_deployed`, `test_ci_058_059_dental_clinic_process_is_deployed` and `test_ci_058_059_lab_process_is_deployed` matches all three keys | Ephemeral credentials, dynamic test stack |
 | P-059 | Original retry loop fails when a BPMN process never appears | Three parameterized test cases fail on any missing required key | Runner establishes bounded readiness beforehand; retry schedules differ |
 
 ## Preconditions and safety
@@ -46,3 +46,14 @@ of full semantic identity. Both the development environment distinction
 and the original retry behavior must be considered before formal sign-off.
 All seven records remain `REVIEW_PENDING`, and removal of the original
 CI assertions is not authorized.
+
+## Explicit acceptance registration
+
+The strict requirements tracer rejects unregistered pytest functions, and
+its JUnit identity matching intentionally does not infer a base function
+from parameterized suffixes. Each BPMN key therefore has its own test
+function and JUnit identity. Eight new independent acceptance cases,
+`AT-11` through `AT-18`, are registered in
+`tests/contracts/acceptance.json` and verified by the framework
+traceability self-tests. Seven earlier system cases and all four browser
+cases retain their existing IDs and acceptance criteria.

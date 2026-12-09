@@ -62,8 +62,7 @@ def test_ci_057_owned_patient_login_page_responds(sandbox):
         assert response.status == 200, "Patient login page returned a non-success status"
 
 
-@pytest.mark.parametrize("process_key", BPMN_KEYS)
-def test_ci_058_059_each_bpmn_definition_is_deployed(sandbox, camunda, process_key):
+def _verify_bpmn_definition(sandbox, camunda, process_key):
     require_owned(sandbox)
     definitions = camunda.query("/process-definition", key=process_key)
     assert isinstance(definitions, list), "Camunda process list must be JSON array"
@@ -71,3 +70,15 @@ def test_ci_058_059_each_bpmn_definition_is_deployed(sandbox, camunda, process_k
                if isinstance(item, dict)), (
         "BPMN process was not available after waiting: " + process_key
     )
+
+
+def test_ci_058_059_user_process_is_deployed(sandbox, camunda):
+    _verify_bpmn_definition(sandbox, camunda, BPMN_KEYS[0])
+
+
+def test_ci_058_059_dental_clinic_process_is_deployed(sandbox, camunda):
+    _verify_bpmn_definition(sandbox, camunda, BPMN_KEYS[1])
+
+
+def test_ci_058_059_lab_process_is_deployed(sandbox, camunda):
+    _verify_bpmn_definition(sandbox, camunda, BPMN_KEYS[2])
