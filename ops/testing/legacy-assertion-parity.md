@@ -3,13 +3,22 @@
 The original seven Bash integration/recovery/migration scripts are kept
 **unchanged**. `tests/contracts/legacy-assertion-parity.json` pins the exact
 Git blob content of each script at the verified development baseline and
-records **52 source-verified assertion anchors across all seven Bash
-scripts**. The first 25 runtime-workflow anchors now point to independent
+records **81 source-verified assertion anchors**: 52 selected assertions across
+the seven Bash scripts and 29 inline assertions/guards from the GitHub Actions
+workflow. Both the Bash scripts and the CI workflow are pinned to their exact
+Git blob baselines. The first 25 runtime-workflow anchors now point to independent
 system/browser assertions; the other 27 recovery and migration anchors remain
 legacy-only pending their own safe replacement tests. The validator
 `scripts/test_legacy_parity.py` fails if a protected script is modified
 without review, an anchor disappears, or a proposed target test stops
 containing its referenced assertion evidence.
+
+The additional CI anchors cover local-only Compose port binding, BPMN deployment,
+Kafka duplicate delivery and dead-letter quarantine, replay rejection, lab
+operations reporting, and dry-run alert/monitoring invariants. They are marked
+legacy-only: these inline CI checks still run and no independent replacement is
+claimed. The validator now protects the workflow source as well as all seven
+Bash scripts, and pins repeated identical shell assertions by exact line.
 
 The ledger distinguishes three states:
 

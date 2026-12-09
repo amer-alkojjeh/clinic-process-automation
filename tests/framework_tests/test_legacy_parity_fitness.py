@@ -23,7 +23,7 @@ class LegacyParityContracts(unittest.TestCase):
         self.contract.parent.mkdir(parents=True)
         self.contract.write_bytes(original.read_bytes())
         data = json.loads(original.read_text())
-        paths = {e["path"] for e in data["legacy_sources"]}
+        paths = {e["path"] for e in data["legacy_sources"] + data["ci_sources"]}
         paths |= {e["target"] for e in data["entries"] if e["target"]}
         for relative in paths:
             output = self.root / relative
@@ -36,9 +36,10 @@ class LegacyParityContracts(unittest.TestCase):
     def test_exact_repository_sources_and_selected_assertion_anchors_are_preserved(self):
         result = self.verify()
         self.assertEqual(result["legacy_sources_preserved"], 7)
-        self.assertEqual(result["anchored_assertions_reviewed"], 52)
-        self.assertEqual(len(result["protected_source_files"]), 7)
-        self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 27)
+        self.assertEqual(result["anchored_assertions_reviewed"], 81)
+        self.assertEqual(len(result["protected_source_files"]), 8)
+        self.assertEqual(result["protected_ci_workflows"], 1)
+        self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 56)
         self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 25)
         self.assertEqual(result["qa07_completion"], "INCOMPLETE")
         self.assertFalse(result["replacement_authorized"])
@@ -48,6 +49,21 @@ class LegacyParityContracts(unittest.TestCase):
         script.write_text(script.read_text() + "\n# unreviewed source change\n")
         with self.assertRaisesRegex(parity.ParityError, "changed without parity review"):
             self.verify()
+
+    def test_changed_ci_workflow_fails_closed(self):
+        workflow = self.root / ".github/workflows/verify-clinic.yml"
+        workflow.write_text(workflow.read_text() + "\\n# unreviewed workflow change\\n")
+        with self.assertRaisesRegex(parity.ParityError, "changed without parity review"):
+            self.verify()
+
+    def test_duplicate_ci_assertion_text_is_allowed_when_line_is_pinned(self):
+        ledger = json.loads(self.contract.read_text())
+        duplicate = next(item for item in ledger["entries"]
+                         if item["id"] == "P-073")
+        self.assertEqual(duplicate["needle"],
+                         next(item["needle"] for item in ledger["entries"]
+                              if item["id"] == "P-080"))
+        self.assertEqual(self.verify()["anchored_assertions_reviewed"], 81)
 
     def test_lost_assertion_anchor_is_not_silently_ignored(self):
         ledger = json.loads(self.contract.read_text())

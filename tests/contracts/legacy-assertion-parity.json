@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "scope_note": "Initial source-verified assertion review: selected anchors spanning all seven original Bash files. Each script is pinned to its verified Git blob. Source anchors and related Python test excerpts do not establish full semantic equivalence, and no legacy removal is authorized.",
+  "scope_note": "Selected source-backed inventory spanning seven legacy Bash scripts and the CI workflow. Each protected source is pinned to its Git blob. CI-inline assertion anchors remain legacy-only until independent equivalents are implemented and dual-run; no removal is authorized.",
   "legacy_sources": [
     {
       "path": "scripts/runtime-workflow-smoke.sh",
@@ -502,6 +502,273 @@
       "target_excerpt": null,
       "status": "LEGACY_ONLY",
       "source_line": 104
+    },
+    {
+      "id": "P-053",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert published, \"Expected local development ports\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 90
+    },
+    {
+      "id": "P-054",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert address == \"127.0.0.1\", (",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 93
+    },
+    {
+      "id": "P-055",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "docker compose exec -T postgres pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 108
+    },
+    {
+      "id": "P-056",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 113
+    },
+    {
+      "id": "P-057",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if curl --fail --silent http://localhost/login >/dev/null; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 127
+    },
+    {
+      "id": "P-058",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if [ -n \"$response\" ] && printf '%s' \"$response\" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(item.get(\"key\")==key for item in data) else 1)' \"$process_key\"; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 146
+    },
+    {
+      "id": "P-059",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if [ \"$deployed\" != true ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 153
+    },
+    {
+      "id": "P-060",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); order=sys.argv[1]; assert sum(x.get(\"value\")==order for x in items)==1, \"Duplicate Kafka event started another lab process\"' \"$order_id\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 182
+    },
+    {
+      "id": "P-061",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "test \"$state\" = \"LAB_WORKFLOW_COMPLETED\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 186
+    },
+    {
+      "id": "P-062",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if [ \"$dead_letter\" != '{not-json' ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 204
+    },
+    {
+      "id": "P-063",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "if python3 scripts/replay-lab-dead-letter.py \\",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 225
+    },
+    {
+      "id": "P-064",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 231
+    },
+    {
+      "id": "P-065",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert data[\"status\"] == \"ok\", data",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 263
+    },
+    {
+      "id": "P-066",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert data[\"states\"][\"LAB_WORKFLOW_COMPLETED\"] >= 2, data",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 264
+    },
+    {
+      "id": "P-067",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert data[\"kafka\"][\"dead_letter_end_offset_sum\"] >= 1, data",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 265
+    },
+    {
+      "id": "P-068",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert data[\"kafka\"][\"lab_consumer_lag\"] == 0, data",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 266
+    },
+    {
+      "id": "P-069",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert all(data[\"states\"][state] >= 0 for state in",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 267
+    },
+    {
+      "id": "P-070",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert preview[\"mode\"] == \"dry_run\", preview",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 284
+    },
+    {
+      "id": "P-071",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert preview[\"events\"] == [], preview",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 285
+    },
+    {
+      "id": "P-072",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert preview[\"state_written\"] is False, preview",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 286
+    },
+    {
+      "id": "P-073",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "test ! -e \"$temp_dir/alert-state.json\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 289
+    },
+    {
+      "id": "P-074",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 290
+    },
+    {
+      "id": "P-075",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert result[\"report\"][\"status\"] == \"ok\", result",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 306
+    },
+    {
+      "id": "P-076",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert result[\"alerts\"][\"mode\"] == \"dry_run\", result",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 307
+    },
+    {
+      "id": "P-077",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert result[\"alerts\"][\"state_written\"] is False, result",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 308
+    },
+    {
+      "id": "P-078",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert result[\"alerts\"][\"events\"] == [], result",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 309
+    },
+    {
+      "id": "P-079",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "assert result[\"report\"][\"kafka\"][\"lab_consumer_lag\"] == 0, result",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 310
+    },
+    {
+      "id": "P-080",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "test ! -e \"$temp_dir/alert-state.json\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 313
+    },
+    {
+      "id": "P-081",
+      "source": ".github/workflows/verify-clinic.yml",
+      "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 314
+    }
+  ],
+  "ci_sources": [
+    {
+      "path": ".github/workflows/verify-clinic.yml",
+      "git_blob_sha": "3f79038b17a8cbe0c97f4ecb2942d3b918447ef6"
     }
   ]
 }

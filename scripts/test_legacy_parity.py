@@ -23,6 +23,8 @@ LEGACY_PATHS = {
     "scripts/verify-populated-schema-baseline.sh",
     "scripts/verify-queued-order-recovery.sh",
 }
+CI_PATHS = {".github/workflows/verify-clinic.yml"}
+PROTECTED_PATHS = LEGACY_PATHS | CI_PATHS
 STATUS = {"REVIEW_PENDING", "RELATED_ONLY", "LEGACY_ONLY"}
 SAFE_TARGET = re.compile(r"tests/(?:system|browser)/scenarios/test_[a-z0-9_]+\.py\Z")
 
@@ -49,9 +51,14 @@ def inspect(root=ROOT, contract=CONTRACT):
             or set(x.get("path") for x in sources if isinstance(x, dict)) != LEGACY_PATHS
             or len(sources) != len(LEGACY_PATHS)):
         raise ParityError("All seven legacy scripts must remain under protection")
+    ci_sources = ledger.get("ci_sources")
+    if (not isinstance(ci_sources, list)
+            or set(x.get("path") for x in ci_sources if isinstance(x, dict)) != CI_PATHS
+            or len(ci_sources) != len(CI_PATHS)):
+        raise ParityError("The CI verification workflow must remain protected")
     source_text = {}
     candidate_lines = {}
-    for entry in sources:
+    for entry in sources + ci_sources:
         name, expected = entry["path"], entry.get("git_blob_sha")
         if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{40}", expected):
             raise ParityError("Invalid source baseline")
@@ -76,7 +83,7 @@ def inspect(root=ROOT, contract=CONTRACT):
         identifier, source, needle, status = (
             entry.get("id"), entry.get("source"), entry.get("needle"), entry.get("status"))
         if (not isinstance(identifier, str) or not re.fullmatch(r"P-\d{3}", identifier)
-                or identifier in ids or source not in LEGACY_PATHS
+                or identifier in ids or source not in PROTECTED_PATHS
                 or not isinstance(needle, str) or not needle.strip() or status not in STATUS):
             raise ParityError("Invalid or duplicate assertion anchor")
         ids.add(identifier)
@@ -115,14 +122,15 @@ def inspect(root=ROOT, contract=CONTRACT):
         "schema_version": 1,
         "check_id": "QA-07",
         "legacy_sources_preserved": len(sources),
-        "protected_source_files": sorted(LEGACY_PATHS),
+        "protected_source_files": sorted(PROTECTED_PATHS),
+        "protected_ci_workflows": len(ci_sources),
         "anchored_assertions_reviewed": len(ids),
         "anchor_status_counts": {status: counts[status] for status in sorted(STATUS)},
         "syntactic_candidate_lines": candidate_lines,
         "baseline_verdict": "PRESERVED",
         "qa07_completion": "INCOMPLETE",
         "replacement_authorized": False,
-        "scope_note": "Selected assertion anchors only; targets are candidates or related checks, not proven exact semantic equivalents. All legacy scripts remain authoritative.",
+        "scope_note": "Selected assertion anchors only; targets are candidates or related checks, not proven exact semantic equivalents. All legacy scripts and the CI workflow remain authoritative.",
     }
 
 
