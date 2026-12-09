@@ -37,16 +37,18 @@
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$unauthorized_api_status\" = \"401\"",
       "target": "tests/system/scenarios/test_staff_security.py",
-      "target_excerpt": "untrusted.get(\"/client/clinic/treatments\", expected=401)",
-      "status": "RELATED_ONLY"
+      "target_excerpt": "_send(api.base + \"/client/clinic/treatments\", expected=401)",
+      "status": "REVIEW_PENDING",
+      "source_line": 44
     },
     {
       "id": "P-002",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$unauthenticated_clinic_redirect\" = \"$client_url/clinic/login\"",
       "target": "tests/browser/scenarios/test_patient_auth.py",
-      "target_excerpt": "expect(page).to_have_url(origin + \"/clinic/login\")",
-      "status": "REVIEW_PENDING"
+      "target_excerpt": "clinic_redirect = browser_context.request.get(\n        origin + \"/clinic/dashboard\", max_redirects=0)\n    assert clinic_redirect.status == 302\n    assert urljoin(origin + \"/clinic/dashboard\",\n                   clinic_redirect.headers[\"location\"]) == origin + \"/clinic/login\"",
+      "status": "REVIEW_PENDING",
+      "source_line": 95
     },
     {
       "id": "P-003",
@@ -54,7 +56,8 @@
       "needle": "grep -Eiq 'Set-Cookie: JSESSIONID=.*HttpOnly'",
       "target": "tests/browser/scenarios/test_patient_auth.py",
       "target_excerpt": "assert cookies[0][\"httpOnly\"] is True",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 99
     },
     {
       "id": "P-004",
@@ -62,7 +65,8 @@
       "needle": "grep -Eiq 'Set-Cookie: JSESSIONID=.*SameSite=Lax'",
       "target": "tests/browser/scenarios/test_patient_auth.py",
       "target_excerpt": "assert cookies[0][\"sameSite\"] == \"Lax\"",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 100
     },
     {
       "id": "P-005",
@@ -70,7 +74,8 @@
       "needle": "test \"$missing_csrf_login_status\" = \"403\"",
       "target": "tests/browser/scenarios/test_patient_auth.py",
       "target_excerpt": "assert login_without_csrf.status == 403",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 107
     },
     {
       "id": "P-006",
@@ -78,15 +83,17 @@
       "needle": "test \"$missing_csrf_registration_status\" = \"403\"",
       "target": "tests/browser/scenarios/test_patient_auth.py",
       "target_excerpt": "assert register_without_csrf.status == 403",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 113
     },
     {
       "id": "P-007",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$missing_actor_status\" = \"403\"",
       "target": "tests/system/scenarios/test_staff_security.py",
-      "target_excerpt": "api.get(\"/client/clinic/treatments\", expected=403)",
-      "status": "RELATED_ONLY"
+      "target_excerpt": "api.get(path, expected=403)",
+      "status": "REVIEW_PENDING",
+      "source_line": 126
     },
     {
       "id": "P-008",
@@ -94,15 +101,17 @@
       "needle": "test \"$spoofed_actor_status\" = \"403\"",
       "target": "tests/system/scenarios/test_staff_security.py",
       "target_excerpt": "_send(api.base + protected_path, headers=unsigned_headers, expected=403)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 130
     },
     {
       "id": "P-009",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$clinic_role_patient_page_status\" = \"403\"",
-      "target": "tests/browser/scenarios/test_patient_auth.py",
-      "target_excerpt": "assert forbidden.status == 403 or page.url.startswith(origin + \"/clinic/login\")",
-      "status": "REVIEW_PENDING"
+      "target": "tests/browser/scenarios/test_staff_portal.py",
+      "target_excerpt": "assert patient_dashboard is not None and patient_dashboard.status == 403",
+      "status": "REVIEW_PENDING",
+      "source_line": 161
     },
     {
       "id": "P-010",
@@ -110,23 +119,26 @@
       "needle": "test \"$missing_csrf_clinic_action_status\" = \"403\"",
       "target": "tests/browser/scenarios/test_clinic_decision.py",
       "target_excerpt": "assert unprotected.status == 403",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 166
     },
     {
       "id": "P-011",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$missing_csrf_clinic_login_status\" = \"403\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY"
+      "target": "tests/browser/scenarios/test_patient_auth.py",
+      "target_excerpt": "assert clinic_login_without_csrf.status == 403",
+      "status": "REVIEW_PENDING",
+      "source_line": 171
     },
     {
       "id": "P-012",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$staff_create_status\" = \"302\"",
       "target": "tests/browser/scenarios/test_staff_portal.py",
-      "target_excerpt": "form.get_by_role(\"button\", name=\"Create staff account\").click()",
-      "status": "RELATED_ONLY"
+      "target_excerpt": "assert creation_response.value.status == 302",
+      "status": "REVIEW_PENDING",
+      "source_line": 188
     },
     {
       "id": "P-013",
@@ -134,7 +146,8 @@
       "needle": "echo \"Audit event was unexpectedly updateable\"; exit 1",
       "target": "tests/system/scenarios/test_staff_security.py",
       "target_excerpt": "assert_audit_row_immutable(database.manifest, values, audit_row_id)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 206
     },
     {
       "id": "P-014",
@@ -142,7 +155,8 @@
       "needle": "echo \"Audit event was unexpectedly deletable\"; exit 1",
       "target": "tests/system/scenarios/test_staff_security.py",
       "target_excerpt": "assert_audit_row_immutable(database.manifest, values, audit_row_id)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 211
     },
     {
       "id": "P-015",
@@ -150,7 +164,8 @@
       "needle": "test \"$wrong_read_status\" = \"404\"",
       "target": "tests/system/scenarios/test_appointment.py",
       "target_excerpt": "driver.treatment(case, user_id=0, expected=404)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 306
     },
     {
       "id": "P-016",
@@ -158,23 +173,26 @@
       "needle": "test \"$wrong_response_status\" = \"404\"",
       "target": "tests/system/scenarios/test_appointment.py",
       "target_excerpt": "driver.respond(case, user_id=0, expected=404)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 312
     },
     {
       "id": "P-017",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$updated_duration\" != \"$initial_duration\"",
       "target": "tests/system/scenarios/test_appointment.py",
-      "target_excerpt": "and value not in prior_duration for value in values)",
-      "status": "REVIEW_PENDING"
+      "target_excerpt": "lambda values: any(isinstance(value, str) and value.startswith(\"P\")\n                                  and value not in prior_duration for value in values),",
+      "status": "REVIEW_PENDING",
+      "source_line": 450
     },
     {
       "id": "P-018",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "assert sum(x[\"kind\"]==\"CLINIC_DECISION_AVAILABLE\"",
       "target": "tests/system/scenarios/test_notifications.py",
-      "target_excerpt": "if item.get(\"kind\") == \"CLINIC_DECISION_AVAILABLE\"",
-      "status": "REVIEW_PENDING"
+      "target_excerpt": "matches = wait_until(matching, lambda entries: len(entries) == 1,\n                         label=\"one patient decision notification\", timeout=30)\n    notice = matches[0]\n    assert notice[\"readAt\"] is None",
+      "status": "REVIEW_PENDING",
+      "source_line": 456
     },
     {
       "id": "P-019",
@@ -182,7 +200,8 @@
       "needle": "test \"$cancelled_invoice_count\" = \"0\"",
       "target": "tests/system/scenarios/test_alternatives.py",
       "target_excerpt": "assert database.invoice_count(case.treatment_id) == 0",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 503
     },
     {
       "id": "P-020",
@@ -190,15 +209,17 @@
       "needle": "test \"$repeated_rejection_status\" = \"409\"",
       "target": "tests/system/scenarios/test_alternatives.py",
       "target_excerpt": "driver.respond(case, accepted=True, expected=409)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 509
     },
     {
       "id": "P-021",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$feedback_count\" = \"1\"",
       "target": "tests/system/scenarios/test_feedback_checkout.py",
-      "target_excerpt": "assert database.feedback_rows(case.treatment_id) == [",
-      "status": "REVIEW_PENDING"
+      "target_excerpt": "assert database.feedback_rows(case.treatment_id) == [\n        (case.user_id, \"Excellent\", \"Synthetic quality check\")\n    ]",
+      "status": "REVIEW_PENDING",
+      "source_line": 587
     },
     {
       "id": "P-022",
@@ -206,7 +227,8 @@
       "needle": "test \"$other_patient_invoice_status\" = \"404\"",
       "target": "tests/system/scenarios/test_feedback_checkout.py",
       "target_excerpt": "driver.invoice(case, user_id=999999, expected=404)",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 602
     },
     {
       "id": "P-023",
@@ -214,7 +236,8 @@
       "needle": "grep -Fq \"Demonstration only\"",
       "target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
       "target_excerpt": "expect(page.get_by_text(\"Demonstration only.\")).to_be_visible()",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 607
     },
     {
       "id": "P-024",
@@ -222,15 +245,17 @@
       "needle": "grep -Fq \"No payment has been processed\"",
       "target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
       "target_excerpt": "expect(page.get_by_text(\"No payment has been processed.\", exact=False)).to_be_visible()",
-      "status": "REVIEW_PENDING"
+      "status": "REVIEW_PENDING",
+      "source_line": 609
     },
     {
       "id": "P-025",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$patient_logout_status\" = \"302\"",
       "target": "tests/browser/scenarios/test_patient_auth.py",
-      "target_excerpt": "expect(page).to_have_url(origin + \"/login?logout\")",
-      "status": "RELATED_ONLY"
+      "target_excerpt": "with page.expect_response(\n            lambda response: response.url == origin + \"/logout\"\n            and response.request.method == \"POST\") as logout_response:\n        page.locator(\"form.patient-logout button[type='submit']\").click()\n    assert logout_response.value.status == 302",
+      "status": "REVIEW_PENDING",
+      "source_line": 415
     },
     {
       "id": "P-026",

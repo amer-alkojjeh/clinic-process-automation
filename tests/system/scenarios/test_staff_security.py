@@ -9,6 +9,9 @@ def test_staff_roles_and_disabled_account_are_enforced(
         api, values, staff_id, database):
     path = "/client/clinic/staff"
 
+    # The legacy contract also covers a request with the internal header absent.
+    _send(api.base + "/client/clinic/treatments", expected=401)
+
     # The internal API token and signed active actor are separate boundaries.
     untrusted = ClinicApi(api.base, {
         "CLINIC_INTERNAL_TOKEN": "synthetic-unauthorized-token",

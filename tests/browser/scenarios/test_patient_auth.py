@@ -1,5 +1,6 @@
 """UI-01 — real patient registration, appointment request, cookies and CSRF."""
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urljoin
 
 from playwright.sync_api import expect
 
@@ -7,12 +8,17 @@ from tests.browser.framework import patient_login, register_patient, synthetic_p
 
 
 def test_patient_registration_login_csrf_cookie_and_logout(
-        page, portal_url, browser_context, api):
+        page, portal_url, browser_context, api, values):
     origin = portal_url
 
     # Anonymous browser sessions must not reach protected patient or staff UI.
     page.goto(origin + "/dashboard")
     expect(page).to_have_url(origin + "/login")
+    clinic_redirect = browser_context.request.get(
+        origin + "/clinic/dashboard", max_redirects=0)
+    assert clinic_redirect.status == 302
+    assert urljoin(origin + "/clinic/dashboard",
+                   clinic_redirect.headers["location"]) == origin + "/clinic/login"
     page.goto(origin + "/clinic/dashboard")
     expect(page).to_have_url(origin + "/clinic/login")
 
@@ -35,6 +41,12 @@ def test_patient_registration_login_csrf_cookie_and_logout(
                                        "phoneNumber": "1234567890"},
         max_redirects=0)
     assert register_without_csrf.status == 403
+    clinic_login_without_csrf = browser_context.request.post(
+        origin + "/clinic/login",
+        form={"username": values["CLINIC_STAFF_USERNAME"],
+              "password": values["CLINIC_STAFF_PASSWORD"]},
+        max_redirects=0)
+    assert clinic_login_without_csrf.status == 403
 
     patient_login(page, origin, credentials["email"], credentials["password"])
 
@@ -69,7 +81,11 @@ def test_patient_registration_login_csrf_cookie_and_logout(
     assert matches[0]["status"] == "ACTIVE"
 
     page.goto(origin + "/dashboard")
-    page.locator("form.patient-logout button[type='submit']").click()
+    with page.expect_response(
+            lambda response: response.url == origin + "/logout"
+            and response.request.method == "POST") as logout_response:
+        page.locator("form.patient-logout button[type='submit']").click()
+    assert logout_response.value.status == 302
     expect(page).to_have_url(origin + "/login?logout")
     page.goto(origin + "/dashboard")
     expect(page).to_have_url(origin + "/login")

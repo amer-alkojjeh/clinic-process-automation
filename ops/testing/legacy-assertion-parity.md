@@ -4,7 +4,9 @@ The original seven Bash integration/recovery/migration scripts are kept
 **unchanged**. `tests/contracts/legacy-assertion-parity.json` pins the exact
 Git blob content of each script at the verified development baseline and
 records **52 source-verified assertion anchors across all seven Bash
-scripts**. This remains a selected, explicitly incomplete source review. The validator
+scripts**. The first 25 runtime-workflow anchors now point to independent
+system/browser assertions; the other 27 recovery and migration anchors remain
+legacy-only pending their own safe replacement tests. The validator
 `scripts/test_legacy_parity.py` fails if a protected script is modified
 without review, an anchor disappears, or a proposed target test stops
 containing its referenced assertion evidence.
@@ -40,9 +42,9 @@ the legacy Bash checks still provide independently valuable evidence:
   temporal precondition.
 - Certain exact raw HTTP redirects and negative CSRF variants
 
-Of the 52 reviewed anchors, 20 have candidate independent assertions pending
-semantic comparison, 4 cover related but non-equivalent behavior, and 28 remain
-legacy-only. **These are review categories, not coverage percentages.** The
+Of the 52 reviewed anchors, 25 have independent-test candidates pending
+runtime and semantic verification, and 27 remain legacy-only. These counts
+are inventory states, not coverage percentages. **These are review categories, not coverage percentages.** The
 ledger pins the exact original line number for the 27 newly inventoried
 recovery/migration assertions, as well as each script's Git blob SHA.
 

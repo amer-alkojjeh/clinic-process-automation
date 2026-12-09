@@ -12,6 +12,11 @@ def test_staff_role_admin_and_browser_session_revocation(
     origin = portal_url
     clinic_login(page, origin, values["CLINIC_STAFF_USERNAME"],
                  values["CLINIC_STAFF_PASSWORD"])
+    # The clinic role must not enter the patient dashboard (opposite direction
+    # to the patient-to-clinic boundary exercised by UI-01).
+    patient_dashboard = page.goto(origin + "/dashboard")
+    assert patient_dashboard is not None and patient_dashboard.status == 403
+    page.goto(origin + "/clinic/dashboard")
     page.get_by_role("link", name="Manage staff accounts").click()
     expect(page).to_have_url(origin + "/clinic/admin/staff")
     expect(page.get_by_role("heading", name="Create a staff account")).to_be_visible()
@@ -32,7 +37,11 @@ def test_staff_role_admin_and_browser_session_revocation(
     form.locator("input[name='username']").fill(username)
     form.locator("input[name='displayName']").fill("Synthetic Browser Staff")
     form.locator("input[name='password']").fill(password)
-    form.get_by_role("button", name="Create staff account").click()
+    with page.expect_response(
+            lambda response: response.url == origin + "/clinic/admin/staff"
+            and response.request.method == "POST") as creation_response:
+        form.get_by_role("button", name="Create staff account").click()
+    assert creation_response.value.status == 302
     expect(page).to_have_url(origin + "/clinic/admin/staff")
     row = page.locator("tbody tr").filter(has_text=username)
     expect(row).to_have_count(1)
