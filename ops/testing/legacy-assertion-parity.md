@@ -3,8 +3,8 @@
 The original seven Bash integration/recovery/migration scripts are kept
 **unchanged**. `tests/contracts/legacy-assertion-parity.json` pins the exact
 Git blob content of each script at the verified development baseline and
-records an initial **25 source-verified assertion anchors** from
-`scripts/runtime-workflow-smoke.sh`. The validator
+records **52 source-verified assertion anchors across all seven Bash
+scripts**. This remains a selected, explicitly incomplete source review. The validator
 `scripts/test_legacy_parity.py` fails if a protected script is modified
 without review, an anchor disappears, or a proposed target test stops
 containing its referenced assertion evidence.
@@ -29,10 +29,22 @@ treatment reads and responses. The real browser scenarios cover cookie
 attributes, CSRF, appointment form decisions and checkout disclaimers. However,
 the legacy Bash checks still provide independently valuable evidence:
 
-- Unsigned/spoofed internal staff identity rejection
-- Audit-row UPDATE and DELETE rejection enforced in PostgreSQL
-- Appointment-duration change when clinic confirmation is issued
+- Staff-ID spoofing without signed authorization, and a forged signature:
+  independent negative HTTP checks added to AT-09.
+- Audit-row UPDATE and DELETE rejection: AT-09 now probes both operations on a
+  uniquely identified synthetic audit row, inside rollback-only PostgreSQL
+  exception blocks after ownership checks. The original audit row is re-read
+  afterward; even an unexpectedly permitted mutation cannot be committed.
+- Patient-workflow duration change on appointment acceptance: AT-04 now
+  checks the before/after Camunda variable with the legacy two-second
+  temporal precondition.
 - Certain exact raw HTTP redirects and negative CSRF variants
+
+Of the 52 reviewed anchors, 20 have candidate independent assertions pending
+semantic comparison, 4 cover related but non-equivalent behavior, and 28 remain
+legacy-only. **These are review categories, not coverage percentages.** The
+ledger pins the exact original line number for the 27 newly inventoried
+recovery/migration assertions, as well as each script's Git blob SHA.
 
 The seven protected scripts also include Kafka restart/replay, a simulated lost
 offset acknowledgement, queued-order survival, rollback and populated Flyway

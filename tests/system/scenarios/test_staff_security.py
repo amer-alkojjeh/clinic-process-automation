@@ -1,7 +1,8 @@
 """AT-09 — clinic staff authorization, state and attributed audit evidence."""
 import secrets
 
-from tests.system.framework.clients import ClinicApi
+from tests.system.framework.audit import assert_audit_row_immutable
+from tests.system.framework.clients import ClinicApi, _send
 
 
 def test_staff_roles_and_disabled_account_are_enforced(
@@ -16,6 +17,19 @@ def test_staff_roles_and_disabled_account_are_enforced(
     untrusted.get("/client/clinic/treatments", expected=401)
     api.get("/client/clinic/treatments", expected=403)
     api.get(path, expected=403)
+
+    # A legitimate staff ID with no signed assertion is still a spoofed actor.
+    unsigned_headers = {"X-Clinic-Internal-Token": values["CLINIC_INTERNAL_TOKEN"],
+                        "X-Clinic-Staff-Id": str(staff_id)}
+    for protected_path in ("/client/clinic/staff",
+                           "/client/clinic/treatments",
+                           "/client/clinic/treatments/42"):
+        _send(api.base + protected_path, headers=unsigned_headers, expected=403)
+    # A forged signature does not become valid merely because the ID exists.
+    forged = api._headers("GET", "/client/clinic/staff", actor_id=staff_id)
+    forged["X-Clinic-Staff-Signature"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    _send(api.base + "/client/clinic/staff", headers=forged, expected=403)
+
 
     username = "system-staff-" + secrets.token_hex(6)
     password = "Synthetic-" + secrets.token_urlsafe(16)
@@ -35,6 +49,14 @@ def test_staff_roles_and_disabled_account_are_enforced(
     assert "passwordHash" not in matches[0]
     assert database.audit_count("STAFF_ACCOUNT_CREATED", "CLINIC_STAFF",
                                 created["id"], staff_id) == 1
+
+    audit_row_id = database.audit_event_id(
+        "STAFF_ACCOUNT_CREATED", "CLINIC_STAFF", created["id"], staff_id)
+    assert_audit_row_immutable(database.manifest, values, audit_row_id)
+    # Both rejected probes must leave the original audit event intact.
+    assert database.audit_event_id(
+        "STAFF_ACCOUNT_CREATED", "CLINIC_STAFF", created["id"], staff_id) == audit_row_id
+
 
     auth = {"username": username, "password": password}
     assert api.post(path + "/authenticate", auth)["role"] == "CLINIC_STAFF"

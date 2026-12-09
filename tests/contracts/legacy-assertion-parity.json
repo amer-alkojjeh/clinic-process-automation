@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "scope_note": "All seven legacy Bash files are pinned to this reviewed Git blob baseline. Entries cover an initial source-verified subset of runtime-workflow-smoke.sh only. No entry establishes replacement or authorizes deletion of Bash assertions.",
+  "scope_note": "Initial source-verified assertion review: selected anchors spanning all seven original Bash files. Each script is pinned to its verified Git blob. Source anchors and related Python test excerpts do not establish full semantic equivalence, and no legacy removal is authorized.",
   "legacy_sources": [
     {
       "path": "scripts/runtime-workflow-smoke.sh",
@@ -92,9 +92,9 @@
       "id": "P-008",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$spoofed_actor_status\" = \"403\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY"
+      "target": "tests/system/scenarios/test_staff_security.py",
+      "target_excerpt": "_send(api.base + protected_path, headers=unsigned_headers, expected=403)",
+      "status": "REVIEW_PENDING"
     },
     {
       "id": "P-009",
@@ -132,17 +132,17 @@
       "id": "P-013",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "echo \"Audit event was unexpectedly updateable\"; exit 1",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY"
+      "target": "tests/system/scenarios/test_staff_security.py",
+      "target_excerpt": "assert_audit_row_immutable(database.manifest, values, audit_row_id)",
+      "status": "REVIEW_PENDING"
     },
     {
       "id": "P-014",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "echo \"Audit event was unexpectedly deletable\"; exit 1",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY"
+      "target": "tests/system/scenarios/test_staff_security.py",
+      "target_excerpt": "assert_audit_row_immutable(database.manifest, values, audit_row_id)",
+      "status": "REVIEW_PENDING"
     },
     {
       "id": "P-015",
@@ -164,9 +164,9 @@
       "id": "P-017",
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$updated_duration\" != \"$initial_duration\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY"
+      "target": "tests/system/scenarios/test_appointment.py",
+      "target_excerpt": "lambda values: len(values) == 1 and values[0] != prior_duration[0]",
+      "status": "REVIEW_PENDING"
     },
     {
       "id": "P-018",
@@ -231,6 +231,249 @@
       "target": "tests/browser/scenarios/test_patient_auth.py",
       "target_excerpt": "expect(page).to_have_url(origin + \"/login?logout\")",
       "status": "RELATED_ONLY"
+    },
+    {
+      "id": "P-026",
+      "source": "scripts/verify-kafka-crash-window.sh",
+      "needle": "if [ \"${GITHUB_ACTIONS:-}\" != \"true\" ] || [ \"${CLINIC_ALLOW_OFFSET_RESET_IN_CI:-}\" != \"1\" ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 9
+    },
+    {
+      "id": "P-027",
+      "source": "scripts/verify-kafka-crash-window.sh",
+      "needle": "test \"$end_offset\" -gt 0",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 50
+    },
+    {
+      "id": "P-028",
+      "source": "scripts/verify-kafka-crash-window.sh",
+      "needle": "if [[ \"$rewound\" =~ ^[0-9]+$ ]] && [ \"$rewound\" -lt \"$committed\" ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 80
+    },
+    {
+      "id": "P-029",
+      "source": "scripts/verify-kafka-crash-window.sh",
+      "needle": "test \"$order_count\" = \"1\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 138
+    },
+    {
+      "id": "P-030",
+      "source": "scripts/verify-kafka-recovery.sh",
+      "needle": "test \"$before_dlt\" -ge 1",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 20
+    },
+    {
+      "id": "P-031",
+      "source": "scripts/verify-kafka-recovery.sh",
+      "needle": "test \"$after_restart\" = \"$before_dlt\" || {",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 44
+    },
+    {
+      "id": "P-032",
+      "source": "scripts/verify-kafka-recovery.sh",
+      "needle": "if [ \"$current_dlt\" -gt \"$before_dlt\" ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 79
+    },
+    {
+      "id": "P-033",
+      "source": "scripts/verify-kafka-recovery.sh",
+      "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Replay created duplicate lab process\"' \"$order_id\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 95
+    },
+    {
+      "id": "P-034",
+      "source": "scripts/verify-lab-error-rollback.sh",
+      "needle": "test \"$before_history\" = \"1\" || {",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 22
+    },
+    {
+      "id": "P-035",
+      "source": "scripts/verify-lab-error-rollback.sh",
+      "needle": "test \"$before_order_state\" = \"LAB_WORKFLOW_COMPLETED\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 28
+    },
+    {
+      "id": "P-036",
+      "source": "scripts/verify-lab-error-rollback.sh",
+      "needle": "if [ \"$http_status\" -lt 400 ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 43
+    },
+    {
+      "id": "P-037",
+      "source": "scripts/verify-lab-error-rollback.sh",
+      "needle": "if [ \"$after_history\" != \"$before_history\" ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 50
+    },
+    {
+      "id": "P-038",
+      "source": "scripts/verify-lab-error-rollback.sh",
+      "needle": "test \"$after_order_state\" = \"$before_order_state\" || {",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 56
+    },
+    {
+      "id": "P-039",
+      "source": "scripts/verify-live-kafka-recovery.sh",
+      "needle": "test -n \"$before_process\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 28
+    },
+    {
+      "id": "P-040",
+      "source": "scripts/verify-live-kafka-recovery.sh",
+      "needle": "test \"$after_stop_process\" = \"$before_process\" || {",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 35
+    },
+    {
+      "id": "P-041",
+      "source": "scripts/verify-live-kafka-recovery.sh",
+      "needle": "if [ \"$offset\" -gt \"$before_dlt\" ]; then",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 78
+    },
+    {
+      "id": "P-042",
+      "source": "scripts/verify-live-kafka-recovery.sh",
+      "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Duplicate lab process after Kafka outage\"' \"$order_id\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 94
+    },
+    {
+      "id": "P-043",
+      "source": "scripts/verify-populated-schema-baseline.sh",
+      "needle": "grep -qx 'CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true' .env",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 33
+    },
+    {
+      "id": "P-044",
+      "source": "scripts/verify-populated-schema-baseline.sh",
+      "needle": "test \"$versions\" = \"0,1,2,3,4,5,6\" || { echo \"Unexpected migrated schema history: $versions\"; exit 1; }",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 55
+    },
+    {
+      "id": "P-045",
+      "source": "scripts/verify-populated-schema-baseline.sh",
+      "needle": "test \"$before_users\" = \"$(db_count users)\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 57
+    },
+    {
+      "id": "P-046",
+      "source": "scripts/verify-populated-schema-baseline.sh",
+      "needle": "test \"$before_lab_orders\" = \"$(db_count lab_orders)\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 63
+    },
+    {
+      "id": "P-047",
+      "source": "scripts/verify-populated-schema-baseline.sh",
+      "needle": "test \"$before_notifications\" = \"$(db_count patient_notifications)\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 64
+    },
+    {
+      "id": "P-048",
+      "source": "scripts/verify-queued-order-recovery.sh",
+      "needle": "test \"$count\" = \"0\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 43
+    },
+    {
+      "id": "P-049",
+      "source": "scripts/verify-queued-order-recovery.sh",
+      "needle": "if [ \"$queued\" != true ]; then echo \"BPMN did not persist QUEUED order during outage\" >&2; docker compose logs --no-color --tail=100 clinic-server; exit 1; fi",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 53
+    },
+    {
+      "id": "P-050",
+      "source": "scripts/verify-queued-order-recovery.sh",
+      "needle": "test \"$persisted_state\" = \"QUEUED\" || {",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 62
+    },
+    {
+      "id": "P-051",
+      "source": "scripts/verify-queued-order-recovery.sh",
+      "needle": "if [ \"$completed\" != true ]; then echo \"Queued order not completed after recovery: $state\" >&2; docker compose logs --no-color --tail=150 clinic-server kafka; exit 1; fi",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 100
+    },
+    {
+      "id": "P-052",
+      "source": "scripts/verify-queued-order-recovery.sh",
+      "needle": "printf '%s' \"$history\" | python3 -c 'import json,sys; vals=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in vals)==1, \"Duplicate lab process\"' \"$order_id\"",
+      "target": null,
+      "target_excerpt": null,
+      "status": "LEGACY_ONLY",
+      "source_line": 104
     }
   ]
 }

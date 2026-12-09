@@ -2,6 +2,8 @@
 
 This test uses only generated synthetic identities and a test-owned stack.
 """
+import time
+
 from tests.system.framework.workflow import wait_until
 
 
@@ -34,6 +36,10 @@ def test_confirmed_appointment_is_correlated_and_owned(
     driver.respond(case, user_id=0, expected=404)
     assert driver.treatment(case)["status"] == "AWAITING_PATIENT_RESPONSE"
 
+    # Preserve the legacy invariant: acceptance must update the BPMN duration.
+    prior_duration = camunda.variable_values(case.patient_process_id, "duration")
+    assert len(prior_duration) == 1
+    time.sleep(2)  # Match the existing Bash temporal precondition.
     accepted = driver.respond(case)
     assert accepted["status"] == "CONFIRMED"
     assert driver.treatment(case)["status"] == "CONFIRMED"
@@ -43,3 +49,6 @@ def test_confirmed_appointment_is_correlated_and_owned(
     wait_until(lambda: camunda.variable_values(case.clinic_process_id, "decline"),
                lambda values: False in values,
                label="clinic decline flag", timeout=30)
+    wait_until(lambda: camunda.variable_values(case.patient_process_id, "duration"),
+               lambda values: len(values) == 1 and values[0] != prior_duration[0],
+               label="BPMN duration updated after appointment acceptance", timeout=20)

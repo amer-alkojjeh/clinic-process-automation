@@ -82,6 +82,13 @@ def inspect(root=ROOT, contract=CONTRACT):
         ids.add(identifier)
         if source_text[source].count(needle) != 1:
             raise ParityError("Legacy assertion anchor is missing or ambiguous: " + identifier)
+        line_number = entry.get("source_line")
+        if line_number is not None:
+            lines = source_text[source].splitlines()
+            if (type(line_number) is not int or line_number < 1
+                    or line_number > len(lines)
+                    or lines[line_number - 1].strip() != needle):
+                raise ParityError("Reviewed source line no longer matches: " + identifier)
         target, excerpt = entry.get("target"), entry.get("target_excerpt")
         if status == "LEGACY_ONLY":
             if target is not None or excerpt is not None:

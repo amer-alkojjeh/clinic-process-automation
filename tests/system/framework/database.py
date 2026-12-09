@@ -105,6 +105,19 @@ class PostgresInspector:
             raise AssertionError("Unexpected notification state row")
         return NotificationState(parts[0] == "t", parts[1])
 
+    def audit_event_id(self, action, target_type, target_id, staff_id):
+        """Find exactly one owned, successfully attributed synthetic audit event."""
+        action, target_type = self._enum(action), self._enum(target_type)
+        target_id, staff_id = self._id(target_id), self._id(staff_id)
+        rows = self._select(
+            "SELECT id FROM clinic_audit_events "
+            f"WHERE action='{action}' AND target_type='{target_type}' "
+            f"AND target_id={target_id} AND actor_staff_id={staff_id} "
+            "AND outcome='SUCCESS' ORDER BY id").splitlines()
+        if len(rows) != 1 or not rows[0].isdecimal() or int(rows[0]) <= 0:
+            raise AssertionError("Expected one uniquely attributed audit event")
+        return int(rows[0])
+
     def audit_count(self, action, target_type, target_id, staff_id):
         action, target_type = self._enum(action), self._enum(target_type)
         target_id, staff_id = self._id(target_id), self._id(staff_id)

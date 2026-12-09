@@ -36,7 +36,9 @@ class LegacyParityContracts(unittest.TestCase):
     def test_exact_repository_sources_and_selected_assertion_anchors_are_preserved(self):
         result = self.verify()
         self.assertEqual(result["legacy_sources_preserved"], 7)
-        self.assertEqual(result["anchored_assertions_reviewed"], 25)
+        self.assertEqual(result["anchored_assertions_reviewed"], 52)
+        self.assertEqual(len(result["protected_source_files"]), 7)
+        self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 28)
         self.assertEqual(result["qa07_completion"], "INCOMPLETE")
         self.assertFalse(result["replacement_authorized"])
 
@@ -51,6 +53,14 @@ class LegacyParityContracts(unittest.TestCase):
         ledger["entries"][0]["needle"] = "this assertion no longer exists"
         self.contract.write_text(json.dumps(ledger))
         with self.assertRaisesRegex(parity.ParityError, "missing or ambiguous"):
+            self.verify()
+
+    def test_changed_reviewed_line_number_is_blocked(self):
+        ledger = json.loads(self.contract.read_text())
+        anchored = next(entry for entry in ledger["entries"] if "source_line" in entry)
+        anchored["source_line"] += 1
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "source line"):
             self.verify()
 
     def test_missing_candidate_test_evidence_is_blocking(self):

@@ -14,6 +14,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from tests.system.framework.clients import ClinicApi, ApiFailure
+from tests.system.framework.audit import assert_audit_row_immutable
 from tests.system.framework.database import PostgresInspector
 from tests.system.framework.workflow import WorkflowDriver, wait_until
 import test_runner
@@ -54,6 +55,51 @@ class SystemFrameworkContractTests(unittest.TestCase):
         for value in ("1;DROP TABLE users", True, 0, -1):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 inspector.lab_orders(value)
+
+    def test_audit_identity_query_is_exact_and_rejects_ambiguous_rows(self):
+        inspector = PostgresInspector({"run_id": "unused"},
+                                      {"POSTGRES_USER": "clinic", "POSTGRES_DB": "clinicdb"})
+        with patch.object(inspector, "_select", return_value="19") as select:
+            self.assertEqual(inspector.audit_event_id(
+                "STAFF_ACCOUNT_CREATED", "CLINIC_STAFF", 31, 7), 19)
+            sql = select.call_args.args[0]
+            self.assertIn("target_id=31", sql)
+            self.assertIn("actor_staff_id=7", sql)
+            self.assertIn("outcome='SUCCESS'", sql)
+        with patch.object(inspector, "_select", return_value="19\n20"):
+            with self.assertRaisesRegex(AssertionError, "one uniquely"):
+                inspector.audit_event_id("STAFF_ACCOUNT_CREATED", "CLINIC_STAFF", 31, 7)
+        with self.assertRaises(ValueError):
+            inspector.audit_event_id("STAFF_ACCOUNT_CREATED", "CLINIC_STAFF", True, 7)
+
+    def test_audit_probe_requires_owned_stack_and_transactional_trigger_error(self):
+        manifest = {"run_id": "synthetic"}
+        values = {"POSTGRES_USER": "clinic", "POSTGRES_DB": "clinicdb"}
+        import tests.system.framework.audit as probe
+        with patch.object(probe.test_env, "check_context") as context, patch.object(
+                probe.test_env, "check_config") as config, patch.object(
+                probe.test_env, "verify_objects") as ownership, patch.object(
+                probe.test_env, "compose") as command:
+            assert_audit_row_immutable(manifest, values, 19)
+            self.assertEqual(command.call_count, 2)
+            self.assertEqual(context.call_count, 2)
+            self.assertEqual(config.call_count, 2)
+            self.assertEqual(ownership.call_count, 2)
+            for args in [call.args[-1] for call in command.call_args_list]:
+                self.assertIn("RAISE EXCEPTION 'AUDIT_MUTATION_NOT_REJECTED'", args)
+                self.assertIn("SQLERRM <> 'Clinic audit events are append-only'", args)
+                self.assertIn("WHERE id=19", args)
+            self.assertIn("UPDATE clinic_audit_events", command.call_args_list[0].args[-1])
+            self.assertIn("DELETE FROM clinic_audit_events", command.call_args_list[1].args[-1])
+        with patch.object(probe.test_env, "compose") as command:
+            with self.assertRaises(ValueError):
+                assert_audit_row_immutable(manifest, values, "19; DROP TABLE users")
+            command.assert_not_called()
+        with patch.object(probe.test_env, "check_context", side_effect=probe.test_env.SandboxError(
+                "wrong daemon")), patch.object(probe.test_env, "compose") as command:
+            with self.assertRaises(probe.test_env.SandboxError):
+                assert_audit_row_immutable(manifest, values, 19)
+            command.assert_not_called()
 
     def test_polling_succeeds_and_times_out_with_observation(self):
         samples = iter([None, [], ["ready"]])
