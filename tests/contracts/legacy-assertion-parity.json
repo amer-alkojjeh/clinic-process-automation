@@ -597,19 +597,29 @@
       "id": "P-063",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if python3 scripts/replay-lab-dead-letter.py \\",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 225
+      "target": "scripts/test_lab_dead_letter_replay.py",
+      "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+      "status": "REVIEW_PENDING",
+      "source_line": 225,
+      "target_excerpts": [
+        "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+        "published.assert_not_called()",
+        "audited.assert_not_called()"
+      ]
     },
     {
       "id": "P-064",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 231
+      "target": "scripts/test_lab_dead_letter_replay.py",
+      "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+      "status": "REVIEW_PENDING",
+      "source_line": 231,
+      "target_excerpts": [
+        "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+        "published.assert_not_called()",
+        "audited.assert_not_called()"
+      ]
     },
     {
       "id": "P-065",

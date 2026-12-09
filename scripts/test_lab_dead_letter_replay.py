@@ -50,6 +50,25 @@ class DeadLetterReplayTest(unittest.TestCase):
         replay.validate_order(ROW, EVENT)
         replay.validate_order(dict(ROW, status="PUBLISHED"), EVENT)
 
+    def test_cli_rejects_completed_order_before_publication_with_state_diagnostic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            event_file = Path(tmp) / "corrected.json"
+            event_file.write_text(json.dumps(EVENT), encoding="utf-8")
+            completed = dict(ROW, status="LAB_WORKFLOW_COMPLETED")
+            with patch.object(replay, "read_source", return_value=json.dumps(EVENT)), \
+                 patch.object(replay, "read_persisted_order", return_value=completed), \
+                 patch.object(replay, "publish_event") as published, \
+                 patch.object(replay, "append_audit") as audited:
+                with self.assertRaisesRegex(
+                        replay.ReplayError, "LAB_WORKFLOW_COMPLETED"):
+                    replay.main([
+                        "--event", str(event_file),
+                        "--source-partition", "0", "--source-offset", "0",
+                        "--accept-unparseable-source",
+                    ])
+                published.assert_not_called()
+                audited.assert_not_called()
+
     def test_refuses_corrected_event_inconsistent_with_database(self):
         with self.assertRaises(replay.ReplayError):
             replay.validate_order(dict(ROW, treatment_id=999), EVENT)
