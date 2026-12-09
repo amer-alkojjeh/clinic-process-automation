@@ -507,64 +507,101 @@
       "id": "P-053",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert published, \"Expected local development ports\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 90
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert published, \"Expected local development ports\"",
+      "status": "REVIEW_PENDING",
+      "source_line": 90,
+      "target_excerpts": [
+        "published = published_ports(development_compose_config)",
+        "assert published, \"Expected local development ports\""
+      ],
+      "parity_note": "Same presence predicate on rendered development Compose; uses committed .env.example in an isolated copy, not CI workspace .env."
     },
     {
       "id": "P-054",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert address == \"127.0.0.1\", (",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 93
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert all(port.get(\"host_ip\") == \"127.0.0.1\" for _, port in published)",
+      "status": "REVIEW_PENDING",
+      "source_line": 93,
+      "target_excerpts": [
+        "assert all(port.get(\"host_ip\") == \"127.0.0.1\" for _, port in published)"
+      ],
+      "parity_note": "Same host_ip invariant across every published development port; environment/working-directory differ."
     },
     {
       "id": "P-055",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "docker compose exec -T postgres pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 108
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert \"accepting connections\" in status",
+      "status": "REVIEW_PENDING",
+      "source_line": 108,
+      "target_excerpts": [
+        "\"postgres\", \"pg_isready\",",
+        "\"-U\", values[\"POSTGRES_USER\"], \"-d\", values[\"POSTGRES_DB\"]",
+        "assert \"accepting connections\" in status"
+      ],
+      "parity_note": "Same pg_isready database/user command, stronger stdout check, but runs against an owned ephemeral database."
     },
     {
       "id": "P-056",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 113
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "topics = owned_compose(",
+      "status": "REVIEW_PENDING",
+      "source_line": 113,
+      "target_excerpts": [
+        "\"/opt/bitnami/kafka/bin/kafka-topics.sh\",",
+        "\"--bootstrap-server\", \"kafka:9092\", \"--list\",",
+        "topics = owned_compose("
+      ],
+      "parity_note": "Same Kafka client-list command and zero exit requirement, but different Compose project and bounded startup handled by runner."
     },
     {
       "id": "P-057",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if curl --fail --silent http://localhost/login >/dev/null; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 127
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert response.status == 200",
+      "status": "REVIEW_PENDING",
+      "source_line": 127,
+      "target_excerpts": [
+        "base = test_runner.published_port(sandbox, \"clinic-client\", 8081)",
+        "with request.urlopen(base + \"/login\", timeout=10) as response:",
+        "assert response.status == 200"
+      ],
+      "parity_note": "Same /login path on client service, stronger HTTP 200 condition; original CI uses fixed localhost:80, test uses dynamic loopback port."
     },
     {
       "id": "P-058",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if [ -n \"$response\" ] && printf '%s' \"$response\" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(item.get(\"key\")==key for item in data) else 1)' \"$process_key\"; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 146
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
+      "status": "REVIEW_PENDING",
+      "source_line": 146,
+      "target_excerpts": [
+        "definitions = camunda.query(\"/process-definition\", key=process_key)",
+        "assert any(item.get(\"key\") == process_key for item in definitions"
+      ],
+      "parity_note": "Same authenticated Camunda definition JSON key match for each of the three process keys; ephemeral credentials and ports."
     },
     {
       "id": "P-059",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if [ \"$deployed\" != true ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 153
+      "target": "tests/system/scenarios/test_ci_readiness.py",
+      "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
+      "status": "REVIEW_PENDING",
+      "source_line": 153,
+      "target_excerpts": [
+        "BPMN_KEYS = (\"user_process\", \"dental_clinic_process\", \"lab_process\")",
+        "assert any(item.get(\"key\") == process_key for item in definitions"
+      ],
+      "parity_note": "Individual pytest case fails if its expected BPMN deployment is absent; unlike the CI retry loop, readiness was established before pytest."
     },
     {
       "id": "P-060",

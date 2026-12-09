@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **47 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **54 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **34 LEGACY_ONLY**: no independent replacement is established.
+- **27 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -86,3 +86,23 @@ check and uploads logs/JUnit evidence. Full QA-07 acceptance requires all
 remaining relevant assertions to be inventoried, reviewed for equivalent
 preconditions and effects, and dual-run under explicitly owned test
 environments. Local Windows/WSL2 execution remains separately unverified.
+
+## P-053–P-059: independent readiness evidence
+
+The new `tests/system/scenarios/test_ci_readiness.py` is included in the
+existing `system-functional` CI suite. It independently renders normal
+development Compose ports from a temporary copy of `docker-compose.yml` and
+`.env.example` without touching a developer's real `.env` or starting
+another stack. It also checks live PostgreSQL, Kafka, the client login
+route, and the three authenticated Camunda process definitions in the
+owned, disposable test stack.
+
+The framework tests in
+`tests/framework_tests/test_ci_readiness_contract.py` verify fail-closed
+handling of invalid Compose configuration, ambient environment override,
+unowned stack operations and missing readiness prerequisites.
+
+All seven anchors are now **REVIEW_PENDING**; they are not certified
+replacements. The original CI's fixed-port development stack, retry
+schedule and credentials differ from the new independent test's ephemeral
+stack. See `ops/testing/ci-readiness-equivalence.md` for an exact comparison.
