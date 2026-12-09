@@ -96,7 +96,7 @@ class LegacyParityContracts(unittest.TestCase):
         ]
         entry.pop("target_excerpt", None)
         self.contract.write_text(json.dumps(ledger))
-        self.assertEqual(self.verify()["anchored_assertions_reviewed"], 52)
+        self.assertEqual(self.verify()["anchored_assertions_reviewed"], 81)
         ledger = json.loads(self.contract.read_text())
         ledger["entries"][17]["target_excerpts"][1] = "missing assertion evidence"
         self.contract.write_text(json.dumps(ledger))
