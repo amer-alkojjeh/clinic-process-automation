@@ -570,28 +570,41 @@
       "id": "P-060",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); order=sys.argv[1]; assert sum(x.get(\"value\")==order for x in items)==1, \"Duplicate Kafka event started another lab process\"' \"$order_id\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 182
+      "target": "tests/system/scenarios/test_lab_order.py",
+      "target_excerpt": "assert camunda.lab_order_history_count(order.order_id) == 1",
+      "status": "REVIEW_PENDING",
+      "source_line": 182,
+      "target_excerpts": [
+        "publish_duplicate(sandbox, order.order_id, case.treatment_id,",
+        "assert camunda.lab_order_history_count(order.order_id) == 1"
+      ]
     },
     {
       "id": "P-061",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "test \"$state\" = \"LAB_WORKFLOW_COMPLETED\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 186
+      "target": "tests/system/scenarios/test_lab_order.py",
+      "target_excerpt": "assert after_replay[0].completed is True",
+      "status": "REVIEW_PENDING",
+      "source_line": 186,
+      "target_excerpts": [
+        "assert after_replay[0].status == \"LAB_WORKFLOW_COMPLETED\"",
+        "assert after_replay[0].completed is True"
+      ]
     },
     {
       "id": "P-062",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "if [ \"$dead_letter\" != '{not-json' ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 204
+      "target": "tests/system/scenarios/test_lab_order.py",
+      "target_excerpt": "assert quarantined == \"{not-json\"",
+      "status": "REVIEW_PENDING",
+      "source_line": 204,
+      "target_excerpts": [
+        "publish_malformed_fixture(sandbox)",
+        "quarantined = read_quarantined_fixture(sandbox)",
+        "assert quarantined == \"{not-json\""
+      ]
     },
     {
       "id": "P-063",
