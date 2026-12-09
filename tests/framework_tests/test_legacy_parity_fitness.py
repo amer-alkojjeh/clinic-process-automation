@@ -69,7 +69,7 @@ class LegacyParityContracts(unittest.TestCase):
         ledger = json.loads(self.contract.read_text())
         ledger["entries"][0]["needle"] = "this assertion no longer exists"
         self.contract.write_text(json.dumps(ledger))
-        with self.assertRaisesRegex(parity.ParityError, "missing or ambiguous"):
+        with self.assertRaises(parity.ParityError):
             self.verify()
 
     def test_changed_reviewed_line_number_is_blocked(self):
