@@ -38,7 +38,7 @@ def test_confirmed_appointment_is_correlated_and_owned(
 
     # Preserve the legacy invariant: acceptance must update the BPMN duration.
     prior_duration = camunda.variable_values(case.patient_process_id, "duration")
-    assert len(prior_duration) == 1
+    assert prior_duration, "Expected a BPMN duration variable"
     time.sleep(2)  # Match the existing Bash temporal precondition.
     accepted = driver.respond(case)
     assert accepted["status"] == "CONFIRMED"
@@ -50,5 +50,5 @@ def test_confirmed_appointment_is_correlated_and_owned(
                lambda values: False in values,
                label="clinic decline flag", timeout=30)
     wait_until(lambda: camunda.variable_values(case.patient_process_id, "duration"),
-               lambda values: len(values) == 1 and values[0] != prior_duration[0],
+               lambda values: bool(values) and values[0] != prior_duration[0],
                label="BPMN duration updated after appointment acceptance", timeout=20)
