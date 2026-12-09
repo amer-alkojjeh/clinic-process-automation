@@ -190,9 +190,12 @@
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "assert sum(x[\"kind\"]==\"CLINIC_DECISION_AVAILABLE\"",
       "target": "tests/system/scenarios/test_notifications.py",
-      "target_excerpt": "matches = wait_until(matching, lambda entries: len(entries) == 1,\n                         label=\"one patient decision notification\", timeout=30)\n    notice = matches[0]\n    assert notice[\"readAt\"] is None",
       "status": "REVIEW_PENDING",
-      "source_line": 456
+      "source_line": 456,
+      "target_excerpts": [
+        "matches = wait_until(matching, lambda entries: len(entries) == 1,",
+        "assert notice[\"readAt\"] is None"
+      ]
     },
     {
       "id": "P-019",

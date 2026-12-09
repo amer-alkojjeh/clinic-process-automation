@@ -71,6 +71,22 @@ class LegacyParityContracts(unittest.TestCase):
         with self.assertRaisesRegex(parity.ParityError, "Candidate test evidence"):
             self.verify()
 
+    def test_all_candidate_evidence_fragments_must_remain_present(self):
+        ledger = json.loads(self.contract.read_text())
+        entry = next(item for item in ledger["entries"] if item["id"] == "P-018")
+        entry["target_excerpts"] = [
+            'matches = wait_until(matching, lambda entries: len(entries) == 1,',
+            'assert notice["readAt"] is None',
+        ]
+        entry.pop("target_excerpt", None)
+        self.contract.write_text(json.dumps(ledger))
+        self.assertEqual(self.verify()["anchored_assertions_reviewed"], 52)
+        ledger = json.loads(self.contract.read_text())
+        ledger["entries"][17]["target_excerpts"][1] = "missing assertion evidence"
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "Candidate test evidence"):
+            self.verify()
+
     def test_rejects_duplicate_anchor_ids_and_unprotected_sources(self):
         ledger = json.loads(self.contract.read_text())
         ledger["entries"][1]["id"] = ledger["entries"][0]["id"]

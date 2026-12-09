@@ -90,18 +90,23 @@ def inspect(root=ROOT, contract=CONTRACT):
                     or needle not in lines[line_number - 1].strip()):
                 raise ParityError("Reviewed source line no longer matches: " + identifier)
         target, excerpt = entry.get("target"), entry.get("target_excerpt")
+        evidence = entry.get("target_excerpts")
+        if evidence is None:
+            evidence = [excerpt] if excerpt is not None else []
         if status == "LEGACY_ONLY":
-            if target is not None or excerpt is not None:
+            if target is not None or excerpt is not None or evidence:
                 raise ParityError("Legacy-only assertion cannot claim target coverage")
         else:
             if (not isinstance(target, str) or not SAFE_TARGET.fullmatch(target)
-                    or not isinstance(excerpt, str) or not excerpt.strip()):
+                    or not isinstance(evidence, list) or not evidence
+                    or any(not isinstance(item, str) or not item.strip()
+                           for item in evidence)):
                 raise ParityError("Invalid candidate test evidence")
             try:
                 current = (root / target).read_text(encoding="utf-8")
             except OSError as exc:
                 raise ParityError("Candidate test source missing") from exc
-            if excerpt not in current:
+            if any(item not in current for item in evidence):
                 raise ParityError("Candidate test evidence was removed: " + identifier)
         counts[status] += 1
     if not ids:
