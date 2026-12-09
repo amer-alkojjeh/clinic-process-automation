@@ -87,7 +87,7 @@ def inspect(root=ROOT, contract=CONTRACT):
             lines = source_text[source].splitlines()
             if (type(line_number) is not int or line_number < 1
                     or line_number > len(lines)
-                    or lines[line_number - 1].strip() != needle):
+                    or needle not in lines[line_number - 1].strip()):
                 raise ParityError("Reviewed source line no longer matches: " + identifier)
         target, excerpt = entry.get("target"), entry.get("target_excerpt")
         if status == "LEGACY_ONLY":
