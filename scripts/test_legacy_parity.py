@@ -87,10 +87,11 @@ def inspect(root=ROOT, contract=CONTRACT):
                 or not isinstance(needle, str) or not needle.strip() or status not in STATUS):
             raise ParityError("Invalid or duplicate assertion anchor")
         ids.add(identifier)
-        if source_text[source].count(needle) != 1:
-            raise ParityError("Legacy assertion anchor is missing or ambiguous: " + identifier)
         line_number = entry.get("source_line")
-        if line_number is not None:
+        if line_number is None:
+            if source_text[source].count(needle) != 1:
+                raise ParityError("Legacy assertion anchor is missing or ambiguous: " + identifier)
+        else:
             lines = source_text[source].splitlines()
             if (type(line_number) is not int or line_number < 1
                     or line_number > len(lines)
