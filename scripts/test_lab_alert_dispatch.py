@@ -76,6 +76,22 @@ class AlertDispatchTests(unittest.TestCase):
             self.assertFalse(Path(str(state) + ".lock").exists())
             deliver.assert_not_called()
 
+    def test_ci_clean_snapshot_dry_run_emits_no_events_or_side_effects(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            input_file, state = path / "snapshot.json", path / "state.json"
+            input_file.write_text(json.dumps(snapshot(warnings=())))
+            args = SimpleNamespace(snapshot=str(input_file), state_file=str(state),
+                                   max_snapshot_age=600, send=False)
+            with patch.object(alerts, "deliver") as deliver, redirect_stdout(io.StringIO()):
+                result = alerts.execute(args)
+            self.assertEqual(result["mode"], "dry_run")
+            self.assertEqual(result["events"], [])
+            self.assertFalse(result["state_written"])
+            self.assertFalse(state.exists())
+            self.assertFalse(Path(str(state) + ".lock").exists())
+            deliver.assert_not_called()
+
     def test_https_is_required_and_network_not_called_for_http(self):
         with patch.object(alerts.request, "build_opener") as opener:
             with self.assertRaisesRegex(alerts.AlertError, "HTTPS"):

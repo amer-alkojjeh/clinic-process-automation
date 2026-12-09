@@ -62,6 +62,24 @@ class LabOperationsReportTests(unittest.TestCase):
         # it must not be interpreted as unresolved work.
         self.assertEqual(report.classify(snapshot, limits), [])
 
+    def test_ci_clean_snapshot_satisfies_all_aggregate_acceptance_invariants(self):
+        snapshot = {
+            "states": {"QUEUED": 0, "PUBLISHED": 0, "PROCESSING": 0,
+                       "LAB_WORKFLOW_COMPLETED": 2},
+            "oldest_age_seconds": {"QUEUED": 0, "PUBLISHED": 0, "PROCESSING": 0},
+        }
+        limits = types.SimpleNamespace(queued_age=300, published_age=600,
+                                       processing_age=600, max_lag=0)
+        with patch.object(report, "database_snapshot", return_value=snapshot), \
+             patch.object(report, "dead_letter_end_offset_sum", return_value=1), \
+             patch.object(report, "lab_consumer_lag", return_value=0):
+            result = report.create_report(limits)
+        self.assertEqual(result["status"], "ok")
+        self.assertGreaterEqual(result["states"]["LAB_WORKFLOW_COMPLETED"], 2)
+        self.assertGreaterEqual(result["kafka"]["dead_letter_end_offset_sum"], 1)
+        self.assertEqual(result["kafka"]["lab_consumer_lag"], 0)
+        self.assertTrue(all(value >= 0 for value in result["states"].values()))
+
     def test_unavailable_broker_metrics_are_explicit_warnings(self):
         snapshot = {
             "states": {"QUEUED": 0, "PUBLISHED": 0, "PROCESSING": 0,

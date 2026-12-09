@@ -5,7 +5,8 @@ The original seven Bash integration/recovery/migration scripts are kept
 Git blob content of each script at the verified development baseline and
 records **81 source-verified assertion anchors**: 52 selected assertions across
 the seven Bash scripts and 29 inline assertions/guards from the GitHub Actions
-workflow. Both the Bash scripts and the CI workflow are pinned to their exact
+workflow. The inventory now links 17 CI assertions for operations reporting,
+dry-run alerting and combined monitoring to independent script-level tests. Both the Bash scripts and the CI workflow are pinned to their exact
 Git blob baselines. The first 25 runtime-workflow anchors now point to independent
 system/browser assertions; the other 27 recovery and migration anchors remain
 legacy-only pending their own safe replacement tests. The validator

@@ -615,154 +615,205 @@
       "id": "P-065",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert data[\"status\"] == \"ok\", data",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 263
+      "target": "scripts/test_lab_operations_report.py",
+      "target_excerpt": "self.assertEqual(result[\"status\"], \"ok\")",
+      "status": "REVIEW_PENDING",
+      "source_line": 263,
+      "target_excerpts": [
+        "self.assertEqual(result[\"status\"], \"ok\")"
+      ]
     },
     {
       "id": "P-066",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert data[\"states\"][\"LAB_WORKFLOW_COMPLETED\"] >= 2, data",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 264
+      "target": "scripts/test_lab_operations_report.py",
+      "target_excerpt": "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)",
+      "status": "REVIEW_PENDING",
+      "source_line": 264,
+      "target_excerpts": [
+        "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)"
+      ]
     },
     {
       "id": "P-067",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert data[\"kafka\"][\"dead_letter_end_offset_sum\"] >= 1, data",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 265
+      "target": "scripts/test_lab_operations_report.py",
+      "target_excerpt": "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)",
+      "status": "REVIEW_PENDING",
+      "source_line": 265,
+      "target_excerpts": [
+        "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)"
+      ]
     },
     {
       "id": "P-068",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert data[\"kafka\"][\"lab_consumer_lag\"] == 0, data",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 266
+      "target": "scripts/test_lab_operations_report.py",
+      "target_excerpt": "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)",
+      "status": "REVIEW_PENDING",
+      "source_line": 266,
+      "target_excerpts": [
+        "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)"
+      ]
     },
     {
       "id": "P-069",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert all(data[\"states\"][state] >= 0 for state in",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 267
+      "target": "scripts/test_lab_operations_report.py",
+      "target_excerpt": "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))",
+      "status": "REVIEW_PENDING",
+      "source_line": 267,
+      "target_excerpts": [
+        "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))"
+      ]
     },
     {
       "id": "P-070",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert preview[\"mode\"] == \"dry_run\", preview",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 284
+      "target": "scripts/test_lab_alert_dispatch.py",
+      "target_excerpt": "self.assertEqual(result[\"mode\"], \"dry_run\")",
+      "status": "REVIEW_PENDING",
+      "source_line": 284,
+      "target_excerpts": [
+        "self.assertEqual(result[\"mode\"], \"dry_run\")"
+      ]
     },
     {
       "id": "P-071",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert preview[\"events\"] == [], preview",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 285
+      "target": "scripts/test_lab_alert_dispatch.py",
+      "target_excerpt": "self.assertEqual(result[\"events\"], [])",
+      "status": "REVIEW_PENDING",
+      "source_line": 285,
+      "target_excerpts": [
+        "self.assertEqual(result[\"events\"], [])"
+      ]
     },
     {
       "id": "P-072",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert preview[\"state_written\"] is False, preview",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 286
+      "target": "scripts/test_lab_alert_dispatch.py",
+      "target_excerpt": "self.assertFalse(result[\"state_written\"])",
+      "status": "REVIEW_PENDING",
+      "source_line": 286,
+      "target_excerpts": [
+        "self.assertFalse(result[\"state_written\"])"
+      ]
     },
     {
       "id": "P-073",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "test ! -e \"$temp_dir/alert-state.json\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 289
+      "target": "scripts/test_lab_alert_dispatch.py",
+      "target_excerpt": "self.assertFalse(state.exists())",
+      "status": "REVIEW_PENDING",
+      "source_line": 289,
+      "target_excerpts": [
+        "self.assertFalse(state.exists())"
+      ]
     },
     {
       "id": "P-074",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 290
+      "target": "scripts/test_lab_alert_dispatch.py",
+      "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
+      "status": "REVIEW_PENDING",
+      "source_line": 290,
+      "target_excerpts": [
+        "self.assertFalse(Path(str(state) + \".lock\").exists())"
+      ]
     },
     {
       "id": "P-075",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert result[\"report\"][\"status\"] == \"ok\", result",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 306
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertEqual(result[\"report\"][\"status\"], \"ok\")",
+      "status": "REVIEW_PENDING",
+      "source_line": 306,
+      "target_excerpts": [
+        "self.assertEqual(result[\"report\"][\"status\"], \"ok\")"
+      ]
     },
     {
       "id": "P-076",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert result[\"alerts\"][\"mode\"] == \"dry_run\", result",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 307
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")",
+      "status": "REVIEW_PENDING",
+      "source_line": 307,
+      "target_excerpts": [
+        "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")"
+      ]
     },
     {
       "id": "P-077",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert result[\"alerts\"][\"state_written\"] is False, result",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 308
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertFalse(result[\"alerts\"][\"state_written\"])",
+      "status": "REVIEW_PENDING",
+      "source_line": 308,
+      "target_excerpts": [
+        "self.assertFalse(result[\"alerts\"][\"state_written\"])"
+      ]
     },
     {
       "id": "P-078",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert result[\"alerts\"][\"events\"] == [], result",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 309
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertEqual(result[\"alerts\"][\"events\"], [])",
+      "status": "REVIEW_PENDING",
+      "source_line": 309,
+      "target_excerpts": [
+        "self.assertEqual(result[\"alerts\"][\"events\"], [])"
+      ]
     },
     {
       "id": "P-079",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "assert result[\"report\"][\"kafka\"][\"lab_consumer_lag\"] == 0, result",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 310
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)",
+      "status": "REVIEW_PENDING",
+      "source_line": 310,
+      "target_excerpts": [
+        "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)"
+      ]
     },
     {
       "id": "P-080",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "test ! -e \"$temp_dir/alert-state.json\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 313
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertFalse(state.exists())",
+      "status": "REVIEW_PENDING",
+      "source_line": 313,
+      "target_excerpts": [
+        "self.assertFalse(state.exists())"
+      ]
     },
     {
       "id": "P-081",
       "source": ".github/workflows/verify-clinic.yml",
       "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 314
+      "target": "scripts/test_lab_ops_check.py",
+      "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
+      "status": "REVIEW_PENDING",
+      "source_line": 314,
+      "target_excerpts": [
+        "self.assertFalse(Path(str(state) + \".lock\").exists())"
+      ]
     }
   ],
   "ci_sources": [

@@ -26,7 +26,7 @@ LEGACY_PATHS = {
 CI_PATHS = {".github/workflows/verify-clinic.yml"}
 PROTECTED_PATHS = LEGACY_PATHS | CI_PATHS
 STATUS = {"REVIEW_PENDING", "RELATED_ONLY", "LEGACY_ONLY"}
-SAFE_TARGET = re.compile(r"tests/(?:system|browser)/scenarios/test_[a-z0-9_]+\.py\Z")
+SAFE_TARGET = re.compile(r"(?:tests/(?:system|browser)/scenarios/test_[a-z0-9_]+|scripts/test_[a-z0-9_]+)\.py\Z")
 
 
 class ParityError(ValueError):

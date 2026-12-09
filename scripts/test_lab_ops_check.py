@@ -61,6 +61,27 @@ class LabOpsCheckTests(unittest.TestCase):
             self.assertFalse(Path(calls[1][calls[1].index("--snapshot") + 1]).exists())
             self.assertFalse(saved_path.exists())
 
+    def test_ci_clean_preview_preserves_report_and_has_no_delivery_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = Path(root) / "alert-state.json"
+
+            def fake_run(command):
+                if "lab-operations-report.py" in command[1]:
+                    return subprocess.CompletedProcess(command, 0, json.dumps(aggregate()), "")
+                return subprocess.CompletedProcess(
+                    command, 0,
+                    '{"mode":"dry_run","events":[],"state_written":false}', "")
+
+            with patch.object(ops, "invoke", side_effect=fake_run):
+                result = ops.run_check(options(state))
+            self.assertEqual(result["report"]["status"], "ok")
+            self.assertEqual(result["alerts"]["mode"], "dry_run")
+            self.assertFalse(result["alerts"]["state_written"])
+            self.assertEqual(result["alerts"]["events"], [])
+            self.assertEqual(result["report"]["kafka"]["lab_consumer_lag"], 0)
+            self.assertFalse(state.exists())
+            self.assertFalse(Path(str(state) + ".lock").exists())
+
     def test_explicit_send_flag_is_forwarded_to_dispatcher(self):
         with tempfile.TemporaryDirectory() as root:
             calls = []

@@ -39,8 +39,8 @@ class LegacyParityContracts(unittest.TestCase):
         self.assertEqual(result["anchored_assertions_reviewed"], 81)
         self.assertEqual(len(result["protected_source_files"]), 8)
         self.assertEqual(result["protected_ci_workflows"], 1)
-        self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 56)
-        self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 25)
+        self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 39)
+        self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 42)
         self.assertEqual(result["qa07_completion"], "INCOMPLETE")
         self.assertFalse(result["replacement_authorized"])
 
@@ -99,6 +99,21 @@ class LegacyParityContracts(unittest.TestCase):
         self.assertEqual(self.verify()["anchored_assertions_reviewed"], 52)
         ledger = json.loads(self.contract.read_text())
         ledger["entries"][17]["target_excerpts"][1] = "missing assertion evidence"
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "Candidate test evidence"):
+            self.verify()
+
+    def test_ci_operational_assertions_are_backed_by_script_tests(self):
+        ledger = json.loads(self.contract.read_text())
+        selected = [item for item in ledger["entries"]
+                    if item["id"] in {"P-065", "P-070", "P-075"}]
+        self.assertEqual(len(selected), 3)
+        self.assertEqual({item["target"] for item in selected}, {
+            "scripts/test_lab_operations_report.py",
+            "scripts/test_lab_alert_dispatch.py",
+            "scripts/test_lab_ops_check.py",
+        })
+        selected[0]["target_excerpts"] = ["missing operations assertion"]
         self.contract.write_text(json.dumps(ledger))
         with self.assertRaisesRegex(parity.ParityError, "Candidate test evidence"):
             self.verify()
