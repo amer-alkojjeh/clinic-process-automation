@@ -165,7 +165,7 @@
       "source": "scripts/runtime-workflow-smoke.sh",
       "needle": "test \"$updated_duration\" != \"$initial_duration\"",
       "target": "tests/system/scenarios/test_appointment.py",
-      "target_excerpt": "lambda values: bool(values) and values[0] != prior_duration[0]",
+      "target_excerpt": "and value not in prior_duration for value in values)",
       "status": "REVIEW_PENDING"
     },
     {
