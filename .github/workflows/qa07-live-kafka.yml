@@ -31,13 +31,14 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 520); do
-            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-flyway-rehearsal.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '.workflow_runs[0].status // "missing"')
-            if [ "$state" = "completed" ]; then
-              echo "Isolated Flyway rehearsal completed for ${GITHUB_SHA}; independent rehearsal may build."
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-flyway-rehearsal.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '(.workflow_runs[0].status // "missing") + ":" + (.workflow_runs[0].conclusion // "pending")')
+            if [ "$state" = "completed:success" ]; then
+              echo "Isolated Flyway rehearsal completed for ${GITHUB_SHA}; successful dependency verified."
               exit 0
             fi
             case "$state" in
-              missing|queued|requested|waiting|pending|in_progress) ;;
+              completed:*) echo "Upstream CI result was not successful: $state" >&2; exit 1 ;;
+              missing:*|queued:*|requested:*|waiting:*|pending:*|in_progress:*) ;;
               *) echo "Unexpected primary workflow state: $state" >&2; exit 1 ;;
             esac
             sleep 15

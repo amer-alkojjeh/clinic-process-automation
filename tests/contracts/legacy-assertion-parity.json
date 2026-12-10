@@ -675,7 +675,7 @@
       "needle": "if python3 scripts/replay-lab-dead-letter.py \\",
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 225,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
@@ -689,7 +689,7 @@
       "needle": "grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt",
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 231,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
@@ -703,7 +703,7 @@
       "needle": "assert data[\"status\"] == \"ok\", data",
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"status\"], \"ok\")",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 263,
       "target_excerpts": [
         "self.assertEqual(result[\"status\"], \"ok\")"
@@ -715,7 +715,7 @@
       "needle": "assert data[\"states\"][\"LAB_WORKFLOW_COMPLETED\"] >= 2, data",
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 264,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)"
@@ -727,7 +727,7 @@
       "needle": "assert data[\"kafka\"][\"dead_letter_end_offset_sum\"] >= 1, data",
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 265,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)"
@@ -739,7 +739,7 @@
       "needle": "assert data[\"kafka\"][\"lab_consumer_lag\"] == 0, data",
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 266,
       "target_excerpts": [
         "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)"
@@ -751,7 +751,7 @@
       "needle": "assert all(data[\"states\"][state] >= 0 for state in",
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 267,
       "target_excerpts": [
         "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))"
@@ -763,7 +763,7 @@
       "needle": "assert preview[\"mode\"] == \"dry_run\", preview",
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"mode\"], \"dry_run\")",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 284,
       "target_excerpts": [
         "self.assertEqual(result[\"mode\"], \"dry_run\")"
@@ -775,7 +775,7 @@
       "needle": "assert preview[\"events\"] == [], preview",
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"events\"], [])",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 285,
       "target_excerpts": [
         "self.assertEqual(result[\"events\"], [])"
@@ -787,7 +787,7 @@
       "needle": "assert preview[\"state_written\"] is False, preview",
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(result[\"state_written\"])",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 286,
       "target_excerpts": [
         "self.assertFalse(result[\"state_written\"])"
@@ -799,7 +799,7 @@
       "needle": "test ! -e \"$temp_dir/alert-state.json\"",
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(state.exists())",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 289,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
@@ -811,7 +811,7 @@
       "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 290,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"
@@ -823,7 +823,7 @@
       "needle": "assert result[\"report\"][\"status\"] == \"ok\", result",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"status\"], \"ok\")",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 306,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"status\"], \"ok\")"
@@ -835,7 +835,7 @@
       "needle": "assert result[\"alerts\"][\"mode\"] == \"dry_run\", result",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 307,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")"
@@ -847,7 +847,7 @@
       "needle": "assert result[\"alerts\"][\"state_written\"] is False, result",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(result[\"alerts\"][\"state_written\"])",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 308,
       "target_excerpts": [
         "self.assertFalse(result[\"alerts\"][\"state_written\"])"
@@ -859,7 +859,7 @@
       "needle": "assert result[\"alerts\"][\"events\"] == [], result",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"events\"], [])",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 309,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"events\"], [])"
@@ -871,7 +871,7 @@
       "needle": "assert result[\"report\"][\"kafka\"][\"lab_consumer_lag\"] == 0, result",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 310,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)"
@@ -883,7 +883,7 @@
       "needle": "test ! -e \"$temp_dir/alert-state.json\"",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(state.exists())",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 313,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
@@ -895,7 +895,7 @@
       "needle": "test ! -e \"$temp_dir/alert-state.json.lock\"",
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
-      "status": "REVIEW_PENDING",
+      "status": "RELATED_ONLY",
       "source_line": 314,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"

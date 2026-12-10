@@ -40,7 +40,8 @@ class LegacyParityContracts(unittest.TestCase):
         self.assertEqual(len(result["protected_source_files"]), 8)
         self.assertEqual(result["protected_ci_workflows"], 1)
         self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 0)
-        self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 81)
+        self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 62)
+        self.assertEqual(result["anchor_status_counts"]["RELATED_ONLY"], 19)
         self.assertEqual(result["qa07_completion"], "INCOMPLETE")
         self.assertFalse(result["replacement_authorized"])
 

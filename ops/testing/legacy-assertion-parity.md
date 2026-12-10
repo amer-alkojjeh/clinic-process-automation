@@ -12,9 +12,10 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **81 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **62 REVIEW_PENDING**: direct independent integration evidence exists, but
   full assertion-level semantic equivalence is *not* signed off.
-- **0 LEGACY_ONLY**: no independent replacement is established.
+- **19 RELATED_ONLY**: unit/mocked evidence does not exercise the same live integration.
+- **0 LEGACY_ONLY**: every anchor has some linked evidence.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -268,8 +269,20 @@ refusal to reset while a consumer is running. The original
 `verify-kafka-crash-window.sh` and protected CI script stay active
 and unchanged.
 
-All 81 anchors are now candidates for semantic review, **not certified**
+All 81 anchors have linked evidence, but 19 are unit-only and **not certified**
 equivalents. QA-07 remains INCOMPLETE: live same-revision execution,
 failure handling, precondition and side-effect comparisons, and explicit
 sign-off are still necessary before any legacy assertions could be
 replaced. The protected Bash regressions remain authoritative.
+
+## First-pass per-anchor semantic review
+
+A separate `tests/contracts/qa07-semantic-review.json` records an explicit
+source-level note, evidence class, and remaining runtime/parity gate for
+each of the 81 protected source anchors. The accompanying
+`ops/testing/qa07-semantic-review.md` explains interpretation.
+The 19 live CI operational/report/replay anchors P-063–P-081 map only
+to mocked unit fixtures and have therefore been assigned RELATED_ONLY.
+This is not a reduction in test coverage: it prevents overclaiming
+semantic equivalence and keeps the original live CI regression mandatory.
+No replacements are authorized and QA-07 remains INCOMPLETE.
