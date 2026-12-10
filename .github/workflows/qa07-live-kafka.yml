@@ -1,0 +1,40 @@
+name: QA-07 isolated live Kafka recovery
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa07-live-kafka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owned-live-kafka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Install system test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify framework and parity safety contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Rehearse live broker outage in a fresh owned sandbox
+        run: python3 scripts/test_live_kafka_outage.py
+      - name: Upload safe outage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-live-kafka-evidence
+          path: tests/reports/kafka-live-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn
