@@ -20,7 +20,7 @@ if str(ROOT) not in sys.path:
 
 import test_env
 import test_runner
-from test_live_kafka_outage import broker_ready, owned, require_owned, service_ready
+from test_live_kafka_outage import broker_ready, owned, require_owned, service_ready, topic_end
 from tests.system.framework.clients import CamundaApi, ClinicApi
 from tests.system.framework.database import PostgresInspector
 from tests.system.framework.workflow import WorkflowDriver, wait_until
@@ -55,6 +55,48 @@ def completed_once(rows, order_id):
         raise QueuedRecoveryError("Queued order not completed exactly once")
     return rows[0]
 
+
+
+def sanitized_queue_status(rows):
+    """Expose only allowlisted state/flags, never patient, order or treatment IDs."""
+    allowed = {"QUEUED", "PUBLISHED", "PROCESSING", "LAB_WORKFLOW_COMPLETED"}
+    output = []
+    for order in rows[:3]:
+        status = order.status if order.status in allowed else "OTHER"
+        output.append({
+            "status": status,
+            "published": order.published is True,
+            "completed": order.completed is True,
+        })
+    return {"order_count": len(rows), "order_states": output}
+
+
+def failure_observations(manifest, database, treatment_id):
+    """Best-effort sanitized evidence from the owned stack before cleanup."""
+    result = {}
+    try:
+        result.update(sanitized_queue_status(database.lab_orders(treatment_id)))
+    except (AssertionError, test_env.SandboxError, ValueError, OSError):
+        result["database_diagnostic"] = "UNAVAILABLE"
+
+    for topic, label in (("order-topic", "input_end_offset"),
+                         ("order-topic.DLT", "dead_letter_end_offset")):
+        try:
+            result[label] = topic_end(manifest, topic)
+        except (test_env.SandboxError, ValueError, OSError):
+            result[label] = "UNAVAILABLE"
+
+    try:
+        logs = owned(manifest, "logs", "--no-color", "--tail", "300", "clinic-server")
+        result["service_log_markers"] = {
+            "publisher_delivery_deferred": logs.count("Lab request delivery deferred"),
+            "lab_event_consumed": logs.count("Consumed lab workflow event"),
+            "kafka_timeout": logs.count("TimeoutException"),
+            "publisher_interrupted": logs.count("Lab request publisher interrupted"),
+        }
+    except (test_env.SandboxError, ValueError, OSError):
+        result["service_log_markers"] = "UNAVAILABLE"
+    return result
 
 def exercise():
     folder = test_runner.REPORTS / ("kafka-queued-" + secrets.token_hex(8))
@@ -151,6 +193,10 @@ def exercise():
             AssertionError, OSError, ValueError, KeyError) as exc:
         report["failure_type"] = type(exc).__name__
         report["failed_phase"] = phase
+        if phase in ("await_queued_order_completion", "verify_single_bpmn_process"):
+            if run_id is not None and "database" in locals() and "case" in locals():
+                report["sanitized_failure_observations"] = failure_observations(
+                    manifest, database, case.treatment_id)
         report["failure_category"] = (
             "DEPENDENCY_RATE_LIMIT" if "HTTP 429" in str(exc) else "OTHER"
         )

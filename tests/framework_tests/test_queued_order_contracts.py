@@ -41,6 +41,28 @@ class QueuedRecoveryContracts(unittest.TestCase):
                     queued.QueuedRecoveryError):
                 queued.pending_order(rows)
 
+    def test_sanitized_failure_observations_never_expose_order_identity(self):
+        observations = queued.sanitized_queue_status([self.order])
+        self.assertEqual(observations, {
+            "order_count": 1,
+            "order_states": [{
+                "status": "QUEUED", "published": False, "completed": False,
+            }],
+        })
+        self.assertNotIn(self.order.order_id, str(observations))
+        self.assertNotIn(self.order.treatment_type, str(observations))
+        other = replace(self.order, status="INVALID-SECRET")
+        self.assertEqual(
+            queued.sanitized_queue_status([other])["order_states"][0]["status"],
+            "OTHER",
+        )
+        self.assertEqual(
+            queued.sanitized_queue_status([self.order] * 4)["order_count"], 4
+        )
+        self.assertEqual(
+            len(queued.sanitized_queue_status([self.order] * 4)["order_states"]), 3
+        )
+
     def test_completed_order_must_be_same_single_record(self):
         complete = replace(
             self.order, status="LAB_WORKFLOW_COMPLETED",
