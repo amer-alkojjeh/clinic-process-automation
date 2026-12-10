@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -37,6 +38,14 @@ class SandboxSafetyTests(unittest.TestCase):
             "status": "created",
         }
         sandbox.save(self.manifest)
+
+    def test_command_reports_known_rate_limit_without_leaking_secrets(self):
+        outcome = SimpleNamespace(returncode=1, stdout="secret-sample",
+                                  stderr="Maven failed status: 429 secret-sample")
+        with patch.object(sandbox.subprocess, "run", return_value=outcome):
+            with self.assertRaisesRegex(sandbox.SandboxError, "HTTP 429") as caught:
+                sandbox.command(["docker", "compose", "config"])
+        self.assertNotIn("secret-sample", str(caught.exception))
 
     def test_manifest_roundtrip_and_private_files(self):
         loaded = sandbox.load(self.run_id)

@@ -114,6 +114,7 @@ def exercise():
               "source": "isolated-live-rehearsal",
               "steps": [], "cleanup": "NOT_RUN"}
     run_id = None
+    phase = "sandbox_allocation"
     try:
         # test_env.create refuses collisions, unowned resources and unsafe config.
         output = io.StringIO()
@@ -121,15 +122,18 @@ def exercise():
             test_env.create()
         run_id = output.getvalue().strip()
         manifest = test_env.load(run_id)
+        phase = "sandbox_start"
         with contextlib.redirect_stdout(io.StringIO()):
             test_env.start(manifest)
         manifest = test_env.load(run_id)
         require_owned(manifest)
         record["steps"].append("owned_stack_started")
         test_runner.verify_sandbox(manifest)
+        phase = "synthetic_seed"
         seed_synthetic_lab(manifest, report_dir)
         record["steps"].append("synthetic_lab_completed")
         values = test_runner.isolated_values(manifest)
+        phase = "pre_migration_snapshot"
         before = snapshot(manifest, values)
         if before["users"] < 1 or before["treatment"] < 1 or before["lab_orders"] < 1:
             raise RehearsalError("Synthetic seed did not populate critical tables")
@@ -138,11 +142,13 @@ def exercise():
         # No developer stack can be targeted: all commands include the manifest
         # project name, generated env, daemon identity and ownership checks.
         require_owned(manifest)
+        phase = "isolated_baseline_mutation"
         test_env.compose(manifest, "stop", "clinic-server")
         sql(manifest, values, "DROP TABLE public.flyway_schema_history;")
         enable_baseline(manifest)
         record["steps"].append("owned_flyway_history_removed_and_baseline_enabled")
         require_owned(manifest)
+        phase = "isolated_server_recreation"
         test_env.compose(manifest, "up", "--detach", "--force-recreate",
                          "--no-deps", "clinic-server")
 
@@ -157,6 +163,7 @@ def exercise():
             expected_key="user_process",
             timeout=180,
         )
+        phase = "post_migration_verification"
         versions = sql(
             manifest, values,
             "SELECT string_agg(COALESCE(version,'NULL'), ',' ORDER BY installed_rank) "
@@ -176,6 +183,9 @@ def exercise():
             RehearsalError, OSError, ValueError, KeyError,
             subprocess.TimeoutExpired) as exc:
         record["failure_type"] = type(exc).__name__
+        record["failed_phase"] = phase
+        record["failure_category"] = ("DEPENDENCY_RATE_LIMIT" if "HTTP 429" in str(exc)
+                                      else "OTHER")
         print("Flyway rehearsal failed: " + type(exc).__name__, file=sys.stderr)
     finally:
         if run_id is not None:

@@ -37,9 +37,17 @@ def command(args, env=None):
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                check=False)
     if completed.returncode:
-        # Never echo interpolated Compose configuration or secrets from env.
-        raise SandboxError(f"{args[0]} command failed (exit {completed.returncode}); "
-                           "inspect Docker status and local diagnostic output")
+        # Classify only fixed known diagnostics; never echo raw output, which
+        # can include secrets from rendered Compose configurations.
+        combined = completed.stdout + "\n" + completed.stderr
+        if re.search(r"\\b(?:status:\\s*429|http(?:/\\S+)?\\s+429|too many requests)\\b",
+                     combined, flags=re.IGNORECASE):
+            reason = "dependency endpoint rate limited (HTTP 429)"
+        else:
+            reason = "inspect Docker status and local diagnostic output"
+        raise SandboxError(
+            f"{args[0]} command failed (exit {completed.returncode}): {reason}"
+        )
     return completed.stdout.strip()
 
 
@@ -263,6 +271,10 @@ def start(manifest):
     try:
         compose(manifest, "up", "--build", "--detach")
         verify_objects(manifest, present=True)
+    except SandboxError as exc:
+        # SandboxError diagnostics are already fixed/sanitized by the adapters.
+        raise SandboxError("Start failed: " + str(exc) +
+                           "; use 'stop RUN_ID' for safe cleanup") from exc
     except Exception:
         raise SandboxError("Start failed; inspect Docker and use 'stop RUN_ID' for safe cleanup")
     manifest["status"] = "running"

@@ -8,15 +8,16 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: qa07-flyway-${{ github.ref }}
-  cancel-in-progress: true
+  group: qa07-disposable-rehearsal-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   isolated-flyway:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -24,6 +25,25 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tests/requirements-system.txt
+      - name: Wait for primary regression workflow on this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 180); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/verify-clinic.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '.workflow_runs[0].status // "missing"')
+            if [ "$state" = "completed" ]; then
+              echo "Primary regression completed for ${GITHUB_SHA}; independent rehearsal may build."
+              exit 0
+            fi
+            case "$state" in
+              missing|queued|requested|waiting|pending|in_progress) ;;
+              *) echo "Unexpected primary workflow state: $state" >&2; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "Primary regression did not finish in the bounded wait." >&2
+          exit 1
       - name: Install pinned independent test dependency
         run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
       - name: Verify the framework contracts

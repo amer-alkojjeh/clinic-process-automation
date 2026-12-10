@@ -101,17 +101,20 @@ def exercise():
     report = {"check_id": "QA-07-P-039-042", "status": "FAILED",
               "cleanup": "NOT_RUN", "passed_checks": []}
     run_id = None
+    phase = "sandbox_allocation"
     try:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             test_env.create()
         run_id = output.getvalue().strip()
         manifest = test_env.load(run_id)
+        phase = "sandbox_start"
         with contextlib.redirect_stdout(io.StringIO()):
             test_env.start(manifest)
         manifest = test_env.load(run_id)
         require_owned(manifest)
         test_runner.verify_sandbox(manifest)
+        phase = "synthetic_seed"
         seed_synthetic_lab(manifest, folder)
         values = test_runner.isolated_values(manifest)
         order_rows = sql(manifest, values, "SELECT order_id FROM lab_orders;").splitlines()
@@ -141,6 +144,7 @@ def exercise():
         if before_dlt < 1:
             raise RecoveryError("No baseline quarantined event before outage")
 
+        phase = "broker_outage"
         owned(manifest, "stop", "kafka")
         # No client/server restart is allowed. Check Camunda while Kafka is down.
         if server_container(manifest) != before_process:
@@ -151,11 +155,13 @@ def exercise():
             raise RecoveryError("Completed order regressed during broker outage")
         report["passed_checks"].append("P-040")
 
+        phase = "broker_recovery"
         owned(manifest, "start", "kafka")
         broker_ready(manifest)
         if server_container(manifest) != before_process:
             raise RecoveryError("Clinic server was replaced during broker restart")
         service_ready(manifest, values)
+        phase = "consumer_reconnection"
         publish_duplicate(manifest, order_id, treatment_id, "Teeth Whitening")
         publish_malformed_fixture(manifest)
         deadline = time.monotonic() + 90
@@ -176,6 +182,9 @@ def exercise():
     except (RecoveryError, test_env.SandboxError, test_runner.RunnerError,
             ValueError, OSError, KeyError) as exc:
         report["failure_type"] = type(exc).__name__
+        report["failed_phase"] = phase
+        report["failure_category"] = ("DEPENDENCY_RATE_LIMIT" if "HTTP 429" in str(exc)
+                                      else "OTHER")
         print("QA-07 live outage failed: " + type(exc).__name__, file=sys.stderr)
     finally:
         if run_id is not None:
