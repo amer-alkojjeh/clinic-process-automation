@@ -381,36 +381,36 @@
       "id": "P-039",
       "source": "scripts/verify-live-kafka-recovery.sh",
       "needle": "test -n \"$before_process\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_live_kafka_outage.py",
+      "target_excerpt": "if not before_process:",
+      "status": "REVIEW_PENDING",
       "source_line": 28
     },
     {
       "id": "P-040",
       "source": "scripts/verify-live-kafka-recovery.sh",
       "needle": "test \"$after_stop_process\" = \"$before_process\" || {",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_live_kafka_outage.py",
+      "target_excerpt": "if server_container(manifest) != before_process:",
+      "status": "REVIEW_PENDING",
       "source_line": 35
     },
     {
       "id": "P-041",
       "source": "scripts/verify-live-kafka-recovery.sh",
       "needle": "if [ \"$offset\" -gt \"$before_dlt\" ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_live_kafka_outage.py",
+      "target_excerpt": "while topic_end(manifest, \"order-topic.DLT\") <= before_dlt:",
+      "status": "REVIEW_PENDING",
       "source_line": 78
     },
     {
       "id": "P-042",
       "source": "scripts/verify-live-kafka-recovery.sh",
       "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Duplicate lab process after Kafka outage\"' \"$order_id\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_live_kafka_outage.py",
+      "target_excerpt": "if history_count(manifest, values, order_id) != 1:",
+      "status": "REVIEW_PENDING",
       "source_line": 94
     },
     {
