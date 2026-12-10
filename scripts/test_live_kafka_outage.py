@@ -15,6 +15,11 @@ from pathlib import Path
 import test_env
 import test_runner
 from test_flyway_baseline import seed_synthetic_lab, sql
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from tests.system.framework.kafka import publish_duplicate, publish_malformed_fixture
 from tests.system.framework.clients import CamundaApi
 
