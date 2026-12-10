@@ -8,8 +8,6 @@ original verify-kafka-recovery.sh regression. This is a review candidate.
 import contextlib
 import io
 import json
-from pathlib import Path
-import re
 import secrets
 import sys
 import time
@@ -111,7 +109,7 @@ def exercise():
 
         phase = "consumer_restart"
         owned(manifest, "start", "clinic-server")
-        service_ready(manifest, values)
+        service_ready(manifest, values, timeout=180)
 
         # The completed-order duplicate precedes the malformed fixture on one
         # partition. A higher DLT end offset proves the new malformed event

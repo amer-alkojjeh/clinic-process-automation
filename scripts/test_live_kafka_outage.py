@@ -63,7 +63,7 @@ def server_container(manifest):
     return identity
 
 
-def service_ready(manifest, values):
+def service_ready(manifest, values, timeout=30):
     require_owned(manifest)
     base = test_runner.published_port(manifest, "clinic-server", 8080)
     from base64 import b64encode
@@ -73,7 +73,7 @@ def service_ready(manifest, values):
     test_runner.wait_http(
         base + "/engine-rest/process-definition?key=lab_process",
         "running clinic server", headers=headers,
-        expected_key="lab_process", timeout=30)
+        expected_key="lab_process", timeout=timeout)
 
 
 def broker_ready(manifest):
