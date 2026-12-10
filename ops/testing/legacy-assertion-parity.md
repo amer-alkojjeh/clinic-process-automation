@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **68 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **72 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **13 LEGACY_ONLY**: no independent replacement is established.
+- **9 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -169,3 +169,27 @@ equivalent. Source and runtime preconditions differ from the original Bash
 workflow, and the new live job requires its own CI acceptance before
 the candidate can count as executed evidence. The legacy script remains
 unchanged and active.
+
+## P-030–P-033: independent consumer/broker restart candidate
+
+The new `scripts/test_kafka_broker_restart.py` creates a fresh owned
+single-broker Compose stack through `test_env`, seeds a completed lab
+workflow using independent AT-08, and requires at least one quarantined
+record before the outage (P-030). It stops the owned clinic consumer and
+Kafka, restarts Kafka first, and verifies that the dead-letter-topic end
+offset remains unchanged (P-031). After restarting the consumer and checking
+authenticated Camunda readiness, it publishes a duplicate of the completed
+synthetic order followed by malformed input on the same single-partition
+topic. A DLT offset increase establishes a processing barrier (P-032).
+The laboratory history must still contain exactly one process and the
+persisted treatment exactly one completed order (P-033).
+
+The separate `qa07-kafka-broker-restart.yml` workflow waits for the
+same-commit isolated live-Kafka workflow to pass before allocating its
+own Docker resources. It runs mocked safety contracts and retains an
+anonymized summary. No Kafka consumer offset is reset, no developer
+resources are mutated, and credentials and raw patient records are excluded.
+
+All four mappings are `REVIEW_PENDING` candidates rather than proven
+semantic equivalents. The original CI regression and Bash recovery script
+remain active and protected pending explicit evidence-backed parity review.

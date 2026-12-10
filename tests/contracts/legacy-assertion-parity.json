@@ -300,36 +300,36 @@
       "id": "P-030",
       "source": "scripts/verify-kafka-recovery.sh",
       "needle": "test \"$before_dlt\" -ge 1",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_kafka_broker_restart.py",
+      "target_excerpt": "if before_dlt < 1:",
+      "status": "REVIEW_PENDING",
       "source_line": 20
     },
     {
       "id": "P-031",
       "source": "scripts/verify-kafka-recovery.sh",
       "needle": "test \"$after_restart\" = \"$before_dlt\" || {",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_kafka_broker_restart.py",
+      "target_excerpt": "if after_restart != before_dlt:",
+      "status": "REVIEW_PENDING",
       "source_line": 44
     },
     {
       "id": "P-032",
       "source": "scripts/verify-kafka-recovery.sh",
       "needle": "if [ \"$current_dlt\" -gt \"$before_dlt\" ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_kafka_broker_restart.py",
+      "target_excerpt": "while topic_end(manifest, \"order-topic.DLT\") <= before_dlt:",
+      "status": "REVIEW_PENDING",
       "source_line": 79
     },
     {
       "id": "P-033",
       "source": "scripts/verify-kafka-recovery.sh",
       "needle": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Replay created duplicate lab process\"' \"$order_id\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
+      "target": "scripts/test_kafka_broker_restart.py",
+      "target_excerpt": "if history_count(manifest, values, order_id) != 1:",
+      "status": "REVIEW_PENDING",
       "source_line": 95
     },
     {
