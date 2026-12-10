@@ -417,46 +417,59 @@
       "id": "P-043",
       "source": "scripts/verify-populated-schema-baseline.sh",
       "needle": "grep -qx 'CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true' .env",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 33
+      "target": "scripts/test_flyway_baseline.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 33,
+      "target_excerpts": [
+        "if revised.splitlines().count(\"CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true\") != 1:"
+      ]
     },
     {
       "id": "P-044",
       "source": "scripts/verify-populated-schema-baseline.sh",
       "needle": "test \"$versions\" = \"0,1,2,3,4,5,6\" || { echo \"Unexpected migrated schema history: $versions\"; exit 1; }",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 55
+      "target": "scripts/test_flyway_baseline.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 55,
+      "target_excerpts": [
+        "if versions != EXPECTED_VERSIONS:"
+      ]
     },
     {
       "id": "P-045",
       "source": "scripts/verify-populated-schema-baseline.sh",
       "needle": "test \"$before_users\" = \"$(db_count users)\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 57
+      "target": "scripts/test_flyway_baseline.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 57,
+      "target_excerpts": [
+        "\"users\", \"treatment\", \"clinic_staff_accounts\"",
+        "if after != before:"
+      ]
     },
     {
       "id": "P-046",
       "source": "scripts/verify-populated-schema-baseline.sh",
       "needle": "test \"$before_lab_orders\" = \"$(db_count lab_orders)\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 63
+      "target": "scripts/test_flyway_baseline.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 63,
+      "target_excerpts": [
+        "\"lab_orders\",",
+        "if after != before:"
+      ]
     },
     {
       "id": "P-047",
       "source": "scripts/verify-populated-schema-baseline.sh",
       "needle": "test \"$before_notifications\" = \"$(db_count patient_notifications)\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 64
+      "target": "scripts/test_flyway_baseline.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 64,
+      "target_excerpts": [
+        "\"patient_notifications\",",
+        "if after != before:"
+      ]
     },
     {
       "id": "P-048",
