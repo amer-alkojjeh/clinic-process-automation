@@ -1,0 +1,61 @@
+name: QA-07 isolated queued-order recovery
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qa07-queued-order-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owned-queued-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Require successful same-commit broker restart rehearsal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 600); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-kafka-broker-restart.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '(.workflow_runs[0].status // "missing") + ":" + (.workflow_runs[0].conclusion // "pending")')
+            if [ "$state" = "completed:success" ]; then
+              echo "Same-commit broker/consumer restart completed successfully."
+              exit 0
+            fi
+            case "$state" in
+              completed:*) echo "Upstream recovery was not successful: $state" >&2; exit 1 ;;
+              missing:*|queued:*|requested:*|pending:*|waiting:*|in_progress:*) ;;
+              *) echo "Unexpected upstream status: $state" >&2; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "Broker/consumer restart did not finish in the bounded wait." >&2
+          exit 1
+      - name: Install system test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify independent framework and queued-order contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Recover QUEUED lab order after Kafka outage and SIGKILL in owned stack
+        run: python3 scripts/test_queued_order_recovery.py
+      - name: Upload anonymized queued-order recovery summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-queued-order-evidence
+          path: tests/reports/kafka-queued-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn

@@ -17,7 +17,7 @@ concurrency:
 jobs:
   owned-live-kafka:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 155
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -30,7 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 240); do
+          for attempt in $(seq 1 520); do
             state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-flyway-rehearsal.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '.workflow_runs[0].status // "missing"')
             if [ "$state" = "completed" ]; then
               echo "Isolated Flyway rehearsal completed for ${GITHUB_SHA}; independent rehearsal may build."

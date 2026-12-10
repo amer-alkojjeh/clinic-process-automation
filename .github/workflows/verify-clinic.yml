@@ -68,7 +68,7 @@ jobs:
 
   compose-runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -332,7 +332,7 @@ jobs:
   # workflow separate until scenario and data ownership are independently verified.
   sandbox-isolation:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -361,7 +361,7 @@ jobs:
   # remains in compose-runtime until assertion-level equivalence is proven.
   system-functional:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -402,7 +402,7 @@ jobs:
   browser-acceptance:
     needs: system-functional
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -446,7 +446,7 @@ jobs:
   repeatability:
     needs: browser-acceptance
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6

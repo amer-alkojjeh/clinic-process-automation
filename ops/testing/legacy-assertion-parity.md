@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **72 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **77 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **9 LEGACY_ONLY**: no independent replacement is established.
+- **4 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -193,3 +193,40 @@ resources are mutated, and credentials and raw patient records are excluded.
 All four mappings are `REVIEW_PENDING` candidates rather than proven
 semantic equivalents. The original CI regression and Bash recovery script
 remain active and protected pending explicit evidence-backed parity review.
+
+## P-048–P-052: independently owned queued-order recovery candidate
+
+The new `scripts/test_queued_order_recovery.py` allocates its own randomly
+named, ownership-checked disposable Compose stack and creates one synthetic
+Teeth Whitening treatment via the same clinic and patient API contracts.
+It confirms the patient acceptance and absence of an existing lab row
+before stopping Kafka (P-048). With the broker offline, it requires one
+durable, unpublished QUEUED laboratory row (P-049), then sends SIGKILL
+to its own clinic-server and checks that the exact queued row survives
+without a status or identity change (P-050). It restarts Kafka and the
+server, waits for the identical laboratory row to become completed
+(P-051), and demands exactly one historic lab BPMN process while preserving
+a single database order (P-052).
+
+The `qa07-queued-order-recovery.yml` workflow waits for the corresponding
+same-commit isolated broker/consumer restart test to succeed before
+allocating Docker resources. Its report contains only anonymized check IDs
+and failed phases; synthetic credentials or records are not published.
+The new independent safety tests cover queue-state and identity invariants.
+
+The original BPMN uses a one-second demonstration timer, so the interval
+between accepting the patient request and stopping the broker is short.
+The independent rehearsal deliberately preserves the existing Bash script's
+precondition and fails if a lab row is already published; a potential
+scheduling race remains a review concern, not justification to weaken
+the assertion. P-048–P-052 are REVIEW_PENDING candidates and must not be
+counted as certified equivalent until same-revision execution and
+precondition audit are complete. All protected Bash scripts remain active.
+
+### CI timing note
+
+Previous primary CI jobs were cancelled at the configured 25/30-minute
+limits during cold Maven/Docker builds. The dedicated workflow job time
+limits and downstream dependency-wait bounds were increased without
+changing test assertions or deleting test cases. The new limits themselves
+do not demonstrate that CI is passing.
