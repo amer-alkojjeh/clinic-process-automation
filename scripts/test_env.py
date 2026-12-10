@@ -40,7 +40,7 @@ def command(args, env=None):
         # Classify only fixed known diagnostics; never echo raw output, which
         # can include secrets from rendered Compose configurations.
         combined = completed.stdout + "\n" + completed.stderr
-        if re.search(r"\\b(?:status:\\s*429|http(?:/\\S+)?\\s+429|too many requests)\\b",
+        if re.search(r"\b(?:status:\s*429|http(?:/\S+)?\s+429|too many requests)\b",
                      combined, flags=re.IGNORECASE):
             reason = "dependency endpoint rate limited (HTTP 429)"
         else:
