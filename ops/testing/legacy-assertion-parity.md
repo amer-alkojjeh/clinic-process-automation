@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **59 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **64 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **22 LEGACY_ONLY**: no independent replacement is established.
+- **17 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -123,3 +123,28 @@ the original script executes in the development Compose stack and follows
 its own preceding CI workflow. Full equivalence still requires a successful
 same-revision CI dual-run and an explicit review of preconditions, timing,
 HTTP error semantics and complete database/process side effects.
+
+## P-043–P-047: isolated populated-schema migration rehearsal
+
+The new `scripts/test_flyway_baseline.py` creates a **fresh** owned Compose
+project through `test_env` and seeds actual synthetic application data by
+executing the existing independent AT-08 laboratory scenario. The test then
+snapshots all eight original application table counts, stops only its own
+clinic server, drops the Flyway history table inside its own PostgreSQL,
+sets `CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true` in its generated private
+`test.env`, and recreates only its owned server. It verifies authenticated
+Camunda readiness, Flyway versions `0,1,2,3,4,5,6`, and that every
+previously populated table has exactly its prior row count.
+
+The `qa07-flyway-rehearsal.yml` workflow executes this independent
+rehearsal without editing the protected CI workflow. Ownership and daemon
+context are checked before every direct database mutation and container
+operation; only newly allocated sandbox resources can be removed. Failure
+reports contain no credentials or patient records. The test removes raw
+synthetic pytest JUnit XML after evaluating the seed outcome.
+
+P-043–P-047 are **REVIEW_PENDING**, not certified equivalents. Unlike
+the existing CI procedure, this test uses another independently owned
+Docker stack with synthetic data, so complete semantic equivalence and
+same-revision dual-run acceptance must still be demonstrated. The protected
+Bash migration script remains active and unchanged.
