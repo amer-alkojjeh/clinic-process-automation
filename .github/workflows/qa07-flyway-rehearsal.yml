@@ -11,8 +11,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: qa07-disposable-rehearsal-${{ github.ref }}
-  cancel-in-progress: false
+  group: qa07-flyway-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   isolated-flyway:

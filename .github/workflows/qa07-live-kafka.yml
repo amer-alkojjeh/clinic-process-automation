@@ -11,13 +11,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: qa07-disposable-rehearsal-${{ github.ref }}
-  cancel-in-progress: false
+  group: qa07-live-kafka-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   owned-live-kafka:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -25,15 +25,15 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tests/requirements-system.txt
-      - name: Wait for primary regression workflow on this exact commit
+      - name: Wait for same-commit isolated Flyway rehearsal to finish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 180); do
-            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/verify-clinic.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '.workflow_runs[0].status // "missing"')
+          for attempt in $(seq 1 240); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-flyway-rehearsal.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '.workflow_runs[0].status // "missing"')
             if [ "$state" = "completed" ]; then
-              echo "Primary regression completed for ${GITHUB_SHA}; independent rehearsal may build."
+              echo "Isolated Flyway rehearsal completed for ${GITHUB_SHA}; independent rehearsal may build."
               exit 0
             fi
             case "$state" in
@@ -42,7 +42,7 @@ jobs:
             esac
             sleep 15
           done
-          echo "Primary regression did not finish in the bounded wait." >&2
+          echo "Isolated Flyway rehearsal did not finish in the bounded wait." >&2
           exit 1
       - name: Install system test dependency
         run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
