@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **54 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **59 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **27 LEGACY_ONLY**: no independent replacement is established.
+- **22 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -106,3 +106,20 @@ All seven anchors are now **REVIEW_PENDING**; they are not certified
 replacements. The original CI's fixed-port development stack, retry
 schedule and credentials differ from the new independent test's ephemeral
 stack. See `ops/testing/ci-readiness-equivalence.md` for an exact comparison.
+
+## P-034–P-038: independent synchronous rollback candidate
+
+The existing AT-08 synthetic laboratory scenario now follows its completed
+Kafka laboratory order with an independently issued authenticated Camunda
+`POST /engine-rest/message` for `LabProcessStartMessage` using the *same*
+order and treatment IDs. The check requires exactly one preexisting historic
+lab process, the terminal persisted `LAB_WORKFLOW_COMPLETED` state, HTTP
+rejection (status >=400), no new historic process and identical persisted
+order rows after rejection. It runs only in the ownership-checked disposable
+sandbox; the protected Bash regression and application code are unchanged.
+
+P-034–P-038 are moved to `REVIEW_PENDING`, **not** certified equivalent:
+the original script executes in the development Compose stack and follows
+its own preceding CI workflow. Full equivalence still requires a successful
+same-revision CI dual-run and an explicit review of preconditions, timing,
+HTTP error semantics and complete database/process side effects.
