@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **77 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **81 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **4 LEGACY_ONLY**: no independent replacement is established.
+- **0 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -230,3 +230,46 @@ Its original job timeouts and assertions are preserved exactly. The
 previous CI cancellation at these limits remains a separate unresolved
 operational issue. Only the new auxiliary workflow wait bounds were
 extended; no passing status is inferred from those limits.
+
+## P-026–P-029: controlled Kafka crash-window rehearsal
+
+The new `scripts/test_kafka_crash_window.py` is an independent candidate
+for the four remaining legacy assertion anchors. It runs only in an
+ephemeral, randomly allocated, ownership-checked five-service Docker
+Compose project. The entrypoint refuses execution unless all four
+conditions match: `GITHUB_ACTIONS=true`,
+`CLINIC_ALLOW_OFFSET_RESET_IN_CI=1`, the expected GitHub repository,
+and the development branch ref. The dedicated workflow supplies the
+opt-in only to the destructive rehearsal step, never globally.
+
+The test runs the existing AT-08 synthetic clinic/lab process to persist
+one completed order and a malformed Kafka event in its owned sandbox.
+It asserts a nonempty input topic and preexisting dead-letter event,
+and waits for the `lab` group to commit the original input end offset.
+It then sends SIGKILL to only its own clinic server and confirms the
+completed lab row survives in PostgreSQL. Only with the consumer
+container no longer running, it invokes Kafka offset reset with fixed
+arguments `--group lab --topic order-topic --to-earliest --execute`
+inside its private broker. The code checks that the committed group
+offset decreased; a failed/ambiguous rewind cannot pass.
+
+After restarting the same server, the test waits for the original input
+topic offset to be re-consumed and the DLT offset to increase, proving
+reprocessing of prior malformed input. It then verifies exactly one
+completed laboratory row for the synthetic treatment and exactly one
+historic BPMN laboratory process (P-029). Only anonymous check IDs,
+execution phase and cleanup results may enter the CI evidence artifact.
+
+The separate `qa07-kafka-crash-window.yml` workflow waits for the
+same-commit queued-order recovery run to **succeed** before creating
+another private Docker stack. Independent mocked safety contracts verify
+the guard, fixed Kafka group/topic, exact partition-offset parsing and
+refusal to reset while a consumer is running. The original
+`verify-kafka-crash-window.sh` and protected CI script stay active
+and unchanged.
+
+All 81 anchors are now candidates for semantic review, **not certified**
+equivalents. QA-07 remains INCOMPLETE: live same-revision execution,
+failure handling, precondition and side-effect comparisons, and explicit
+sign-off are still necessary before any legacy assertions could be
+replaced. The protected Bash regressions remain authoritative.

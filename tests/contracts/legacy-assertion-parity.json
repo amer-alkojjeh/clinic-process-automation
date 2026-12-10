@@ -264,37 +264,50 @@
       "id": "P-026",
       "source": "scripts/verify-kafka-crash-window.sh",
       "needle": "if [ \"${GITHUB_ACTIONS:-}\" != \"true\" ] || [ \"${CLINIC_ALLOW_OFFSET_RESET_IN_CI:-}\" != \"1\" ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 9
+      "target": "scripts/test_kafka_crash_window.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 9,
+      "target_excerpts": [
+        "if (os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
+        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\"):"
+      ]
     },
     {
       "id": "P-027",
       "source": "scripts/verify-kafka-crash-window.sh",
       "needle": "test \"$end_offset\" -gt 0",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 50
+      "target": "scripts/test_kafka_crash_window.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 50,
+      "target_excerpts": [
+        "if before_dlt < 1 or end_offset <= 0:",
+        "previous_offset = caught_up(manifest, end_offset)"
+      ]
     },
     {
       "id": "P-028",
       "source": "scripts/verify-kafka-crash-window.sh",
       "needle": "if [[ \"$rewound\" =~ ^[0-9]+$ ]] && [ \"$rewound\" -lt \"$committed\" ]; then",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 80
+      "target": "scripts/test_kafka_crash_window.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 80,
+      "target_excerpts": [
+        "\"clinic-server\")",
+        "\"--reset-offsets\", \"--to-earliest\", \"--execute\"",
+        "if rewound < previously_committed:"
+      ]
     },
     {
       "id": "P-029",
       "source": "scripts/verify-kafka-crash-window.sh",
       "needle": "test \"$order_count\" = \"1\"",
-      "target": null,
-      "target_excerpt": null,
-      "status": "LEGACY_ONLY",
-      "source_line": 138
+      "target": "scripts/test_kafka_crash_window.py",
+      "status": "REVIEW_PENDING",
+      "source_line": 138,
+      "target_excerpts": [
+        "replay_reached_end(manifest, end_offset, before_dlt)",
+        "check_one_process_and_order(manifest, values, order_id, treatment_id)"
+      ]
     },
     {
       "id": "P-030",
