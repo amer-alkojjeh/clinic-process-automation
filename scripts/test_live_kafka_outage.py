@@ -113,6 +113,8 @@ def exercise():
         if len(order_rows) != 1:
             raise RecoveryError("Expected exactly one synthetic completed order")
         order_id = order_rows[0].strip()
+        if not re.fullmatch(r"[a-f0-9-]{36}", order_id):
+            raise RecoveryError("Invalid synthetic laboratory order UUID")
         treatment = sql(
             manifest, values,
             "SELECT treatment_id FROM lab_orders WHERE order_id='" + order_id + "';"
