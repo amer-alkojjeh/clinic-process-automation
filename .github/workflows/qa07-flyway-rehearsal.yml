@@ -1,0 +1,40 @@
+name: QA-07 isolated Flyway rehearsal
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa07-flyway-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-flyway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Install pinned independent test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify the framework contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Rehearse populated Flyway migration in a fresh owned sandbox
+        run: python3 scripts/test_flyway_baseline.py
+      - name: Upload non-sensitive rehearsal summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-flyway-evidence
+          path: tests/reports/flyway-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn
