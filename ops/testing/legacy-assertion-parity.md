@@ -223,10 +223,10 @@ the assertion. P-048–P-052 are REVIEW_PENDING candidates and must not be
 counted as certified equivalent until same-revision execution and
 precondition audit are complete. All protected Bash scripts remain active.
 
-### CI timing note
+### CI timing and protected workflow note
 
-Previous primary CI jobs were cancelled at the configured 25/30-minute
-limits during cold Maven/Docker builds. The dedicated workflow job time
-limits and downstream dependency-wait bounds were increased without
-changing test assertions or deleting test cases. The new limits themselves
-do not demonstrate that CI is passing.
+The primary `verify-clinic.yml` is protected by the QA-07 fitness guard.
+Its original job timeouts and assertions are preserved exactly. The
+previous CI cancellation at these limits remains a separate unresolved
+operational issue. Only the new auxiliary workflow wait bounds were
+extended; no passing status is inferred from those limits.
