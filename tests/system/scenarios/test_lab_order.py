@@ -4,6 +4,11 @@ The clinic BPMN uses a one-second demonstration wait on its special-treatment
 path; the separately scheduled appointment time governs patient-side feedback.
 This test remains separate from CI-restricted Kafka outage/replay tests.
 """
+import json
+from urllib import error, request
+
+import test_env
+
 from tests.system.framework.kafka import (
     publish_duplicate, publish_malformed_fixture, read_quarantined_fixture,
 )
@@ -66,4 +71,46 @@ def test_special_treatment_persists_one_completed_lab_order(
     assert after_replay[0].completed is True
     assert camunda.lab_order_history_count(order.order_id) == 1, (
         "Duplicate Kafka event started another lab process"
+    )
+
+    # QA-07 / P-034..P-038: reproduce the original synchronous rollback
+    # assertion against this same completed synthetic order. Unlike Kafka
+    # replay, this calls the Camunda message correlation endpoint directly.
+    # An already-completed order must reject the second attempted lab start.
+    test_env.check_context(sandbox)
+    test_env.verify_objects(sandbox, present=True)
+    before_history = camunda.lab_order_history_count(order.order_id)
+    assert before_history == 1, "Expected exactly one completed lab process"
+    before_rows = database.lab_orders(case.treatment_id)
+    assert len(before_rows) == 1
+    assert before_rows[0].status == "LAB_WORKFLOW_COMPLETED"
+
+    payload = {
+        "messageName": "LabProcessStartMessage",
+        "processVariables": {
+            "orderId": {"value": order.order_id, "type": "String"},
+            "treatmentId": {"value": case.treatment_id, "type": "Long"},
+            "treatmentType": {"value": "Teeth Whitening", "type": "String"},
+        },
+    }
+    correlation = request.Request(
+        camunda.base + "/message",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={**camunda.headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with request.urlopen(correlation, timeout=12) as response:
+            rejection_status = response.status
+    except error.HTTPError as exc:
+        rejection_status = exc.code
+
+    assert rejection_status >= 400, (
+        "Duplicate synchronous lab-process start was not rejected"
+    )
+    assert camunda.lab_order_history_count(order.order_id) == before_history, (
+        "Rejected lab-process start persisted an additional Camunda process"
+    )
+    assert database.lab_orders(case.treatment_id) == before_rows, (
+        "Rejected lab-process start changed the persisted laboratory order"
     )
