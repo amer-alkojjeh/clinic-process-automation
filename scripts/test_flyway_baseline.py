@@ -92,8 +92,13 @@ def seed_synthetic_lab(manifest, report_dir):
         # Never publish pytest fixture passwords or raw application responses.
         raise RehearsalError("Synthetic laboratory seed scenario failed")
     from xml.etree import ElementTree as ET
-    root = ET.parse(target).getroot()
-    cases = list(root.iter("testcase"))
+    try:
+        root = ET.parse(target).getroot()
+        cases = list(root.iter("testcase"))
+    finally:
+        # JUnit can contain raw fixture credentials in failed assertions.
+        # Keep a sanitized pass/fail summary instead of the raw XML artifact.
+        target.unlink(missing_ok=True)
     if (len(cases) != 1
             or cases[0].get("name") !=
             "test_special_treatment_persists_one_completed_lab_order"
