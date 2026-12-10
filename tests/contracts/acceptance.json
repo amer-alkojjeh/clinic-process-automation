@@ -30,7 +30,7 @@
       "id": "AT-08",
       "suite": "system",
       "nodeid": "tests/system/scenarios/test_lab_order.py::test_special_treatment_persists_one_completed_lab_order",
-      "criterion": "Simulated lab integration completes exactly one persistent order and process"
+      "criterion": "Simulated lab integration completes exactly one persistent order and process; duplicate Kafka delivery is idempotent and a rejected synchronous Camunda restart preserves committed state"
     },
     {
       "id": "AT-09",
