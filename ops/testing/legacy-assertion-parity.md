@@ -12,9 +12,9 @@ missing anchor, or missing linked test evidence.
 
 After this increment:
 
-- **64 REVIEW_PENDING**: test evidence has been located and/or added, but
+- **68 REVIEW_PENDING**: test evidence has been located and/or added, but
   full assertion-level semantic equivalence is *not* signed off.
-- **17 LEGACY_ONLY**: no independent replacement is established.
+- **13 LEGACY_ONLY**: no independent replacement is established.
 - **0 certified replacements**: removal of any legacy assertion remains
   unauthorized.
 
@@ -148,3 +148,24 @@ the existing CI procedure, this test uses another independently owned
 Docker stack with synthetic data, so complete semantic equivalence and
 same-revision dual-run acceptance must still be demonstrated. The protected
 Bash migration script remains active and unchanged.
+
+## P-039–P-042: live Kafka broker outage candidate
+
+The new `scripts/test_live_kafka_outage.py` and independently triggered
+`qa07-live-kafka.yml` workflow allocate a fresh disposable stack and seed
+an actual completed lab order through AT-08. They capture the real running
+clinic-server container ID and the existing DLT end offset, stop only
+the owned Kafka broker, prove that the *same* clinic-server stays running
+and answers authenticated Camunda queries during the outage, then restart
+Kafka and require a further malformed fixture to be quarantined. The
+completed order state, one historic BPMN process, and the unchanged
+server container are checked after reconnection.
+
+Every Docker operation is guarded by sandbox manifest, daemon-context,
+resource-label and Compose-configuration verification. No Kafka consumer
+offsets are reset, no persistent environment is accessed and cleanup is
+ownership-checked. P-039–P-042 are **REVIEW_PENDING**, not certified
+equivalent. Source and runtime preconditions differ from the original Bash
+workflow, and the new live job requires its own CI acceptance before
+the candidate can count as executed evidence. The legacy script remains
+unchanged and active.
