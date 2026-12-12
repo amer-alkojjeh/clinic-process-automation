@@ -30,25 +30,20 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 
-				<form class="login100-form validate-form">
-					
-					
-
-					<p>The clinic confirmed the appointment! All important details for the booking are below. </p> <br>
-					<input type = hidden name="tid" th:value="${tid}" readonly/></p>
-					<p><b>Date:</b>
-					<input th:value="${date}" readonly/></p>
-					<p><b>Time:</b> <input th:value="${time}" readonly/> </p>
-					<p><b>Treatment:</b> <input th:value="${type}" readonly/> </p>
-					<p><b>Notes:</b> <input th:value="${note}" readonly/>  </p>
-
-					
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="invoice">
-							Visit clinic now
-						</button>
-					</div>
-				</form>
+				<form class="login100-form validate-form" th:action="@{/respondToTreatment}" method="post">
+                    <p>The clinic confirmed your appointment. Please accept or decline it.</p><br>
+                    <input type="hidden" name="treatmentId" th:value="${tid}"/>
+                    <p><b>Date:</b> <input th:value="${date}" readonly/></p>
+                    <p><b>Time:</b> <input th:value="${time}" readonly/></p>
+                    <p><b>Treatment:</b> <input th:value="${type}" readonly/></p>
+                    <p><b>Notes:</b> <input th:value="${note}" readonly/></p>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit" name="accepted" value="true">Accept appointment</button>
+                    </div>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit" name="accepted" value="false">Decline appointment</button>
+                    </div>
+                </form>
 			</div>
 		</div>
 	</div>

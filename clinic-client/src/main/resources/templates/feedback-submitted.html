@@ -30,26 +30,17 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 
-				<form action = "/dashboard" class="login100-form validate-form">
-
-					<input class="input100" type="hidden" name="id" th:value="${id}"readonly >
-
-					<img src="icons/success.png">
-
-					<p>Your feedback has been successfully submitted.</p>
-					
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="dashboard">
-							Request new treatment
-						</button>
-					</div>
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="/">
-							Log out
-						</button>
-
-					</div>
-				</form>
+				<form th:action="@{/dashboard}" method="get" class="login100-form validate-form">
+                    <input class="input100" type="hidden" name="id" th:value="${id}" readonly>
+                    <img src="icons/success.png">
+                    <p>Your feedback has been successfully submitted.</p>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit">Request new treatment</button>
+                    </div>
+                </form>
+                <form th:action="@{/logout}" method="post">
+                    <button class="login100-form-btn" type="submit">Sign out</button>
+                </form>
 			</div>
 		</div>
 	</div>

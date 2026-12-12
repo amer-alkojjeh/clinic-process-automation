@@ -7,9 +7,19 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: ${CLINIC_FLYWAY_BASELINE_ON_MIGRATE:false}
+    baseline-version: 0
+    clean-disabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS_LOCAL:localhost:9092}
+    consumer:
+      # A new lab consumer group must recover retained outbox events after a cold start.
+      # Existing committed group offsets remain authoritative; duplicates are deduplicated.
+      auto-offset-reset: earliest
     producer:
         key-serializer: org.apache.kafka.common.serialization.StringSerializer
         value-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -33,13 +43,25 @@ camunda:
     deployment-resource-pattern: classpath*:processes/*.bpmn
 
 
-logging:
-  level:
-    org.springframework.web.client.RestTemplate: TRACE
-
 
 server:
   port: ${SERVER_PORT}
 
 
-debug: true
+debug: false
+clinic:
+  internal:
+    token: ${CLINIC_INTERNAL_TOKEN}
+  staff:
+    assertion-secret: ${CLINIC_STAFF_ASSERTION_SECRET}
+    bootstrap:
+      username: ${CLINIC_STAFF_USERNAME}
+      password: ${CLINIC_STAFF_PASSWORD}
+      display-name: ${CLINIC_STAFF_DISPLAY_NAME:Clinic Administrator}
+  checkout:
+    demo-base-price: ${CLINIC_DEMO_BASE_PRICE:30.00}
+    demo-discount-rate: ${CLINIC_DEMO_DISCOUNT_RATE:0.10}
+    demo-currency: ${CLINIC_DEMO_CURRENCY:USD}
+  notifications:
+    email:
+      enabled: false

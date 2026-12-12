@@ -1,0 +1,63 @@
+name: QA-07 isolated Kafka crash-window offset rewind
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qa07-crash-window-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owned-crash-window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 215
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Require successful same-commit queued-order recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 720); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-queued-order-recovery.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '(.workflow_runs[0].status // "missing") + ":" + (.workflow_runs[0].conclusion // "pending")')
+            if [ "$state" = "completed:success" ]; then
+              echo "Same-commit isolated queued-order recovery passed."
+              exit 0
+            fi
+            case "$state" in
+              completed:*) echo "Upstream queued recovery did not pass: $state" >&2; exit 1 ;;
+              missing:*|queued:*|requested:*|pending:*|waiting:*|in_progress:*) ;;
+              *) echo "Unexpected upstream status: $state" >&2; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "Queued-order recovery did not finish in the bounded wait." >&2
+          exit 1
+      - name: Install system test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify crash-window safety contracts with mocked Docker
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Simulate lost Kafka offset acknowledgement on owned disposable stack
+        env:
+          CLINIC_ALLOW_OFFSET_RESET_IN_CI: "1"
+        run: python3 scripts/test_kafka_crash_window.py
+      - name: Upload anonymized crash-window recovery summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-crash-window-evidence
+          path: tests/reports/kafka-crash-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,0 +1,1023 @@
+{
+  "schema_version": 1,
+  "source_revision": "5b5173ddcff910de307523fabfd5234350b90fbd",
+  "review_scope": "Source-level comparison of 81 protected Bash/CI assertions against independent candidate evidence; runtime parity not certified.",
+  "audit_status": "FIRST_PASS_OPEN",
+  "equivalence_certified": 0,
+  "legacy_deletions_authorized": false,
+  "method": "Inspect original protected assertion and referenced test source. Review-level labels indicate independent integration candidate versus related mocked/unit evidence, not formal equivalent verification.",
+  "review_levels": {
+    "REVIEW_PENDING": "Direct independent system/browser/CI scenario candidate; exact semantic parity and same-revision execution remain open.",
+    "RELATED_ONLY": "Unit or mocked contract is relevant but does not execute the legacy live integration assertion."
+  },
+  "known_crosscutting_gaps": [
+    "Protected legacy scripts run in development Compose; most independent tests run in newly owned isolated Compose stacks.",
+    "Runtime CI is not fully green on the latest revision and per-assertion execution IDs are not independently certified.",
+    "CI operational anchors P-063 through P-081 are unit/mock-based and do not reproduce the original live command and data sources.",
+    "Crash-window P-026 through P-029 involves a destructive offset rewind, requiring explicit test-stack ownership and gated CI execution.",
+    "Queued-outbox P-048 through P-052 races a one-second BPMN timer; preserve exact outage-before-publication precondition.",
+    "QA-07 must retain the original seven scripts and protected verification workflow; no assertions are authorized for removal."
+  ],
+  "entries": [
+    {
+      "id": "P-001",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$unauthorized_api_status\" = \"401\"",
+      "independent_target": "tests/system/scenarios/test_staff_security.py",
+      "evidence_excerpt": [
+        "_send(api.base + \"/client/clinic/treatments\", expected=401)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Unauthorized clinic API without internal token: compare actual HTTP 401 on identical route/header state.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-002",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$unauthenticated_clinic_redirect\" = \"$client_url/clinic/login\"",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "clinic_redirect = browser_context.request.get(\n        origin + \"/clinic/dashboard\", max_redirects=0)\n    assert clinic_redirect.status == 302\n    assert urljoin(origin + \"/clinic/dashboard\",\n                   clinic_redirect.headers[\"location\"]) == origin + \"/clinic/login\""
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Anonymous clinic dashboard: compare 302 and resolved /clinic/login destination.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-003",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "grep -Eiq 'Set-Cookie: JSESSIONID=.*HttpOnly'",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "assert cookies[0][\"httpOnly\"] is True"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Patient session cookie: compare JSESSIONID HttpOnly attribute on real HTTP response.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-004",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "grep -Eiq 'Set-Cookie: JSESSIONID=.*SameSite=Lax'",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "assert cookies[0][\"sameSite\"] == \"Lax\""
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Patient session cookie: compare JSESSIONID SameSite=Lax on real HTTP response.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-005",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$missing_csrf_login_status\" = \"403\"",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "assert login_without_csrf.status == 403"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Missing login CSRF: compare form method, session and 403 rejection.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-006",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$missing_csrf_registration_status\" = \"403\"",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "assert register_without_csrf.status == 403"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Missing registration CSRF: compare form data and 403 rejection.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-007",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$missing_actor_status\" = \"403\"",
+      "independent_target": "tests/system/scenarios/test_staff_security.py",
+      "evidence_excerpt": [
+        "api.get(path, expected=403)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Missing signed clinic actor: compare endpoint/header preconditions and 403.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-008",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$spoofed_actor_status\" = \"403\"",
+      "independent_target": "tests/system/scenarios/test_staff_security.py",
+      "evidence_excerpt": [
+        "_send(api.base + protected_path, headers=unsigned_headers, expected=403)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Forged/missing clinic actor assertion: compare signature shape and 403.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-009",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$clinic_role_patient_page_status\" = \"403\"",
+      "independent_target": "tests/browser/scenarios/test_staff_portal.py",
+      "evidence_excerpt": [
+        "assert patient_dashboard is not None and patient_dashboard.status == 403"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Staff account cannot open patient dashboard: compare authenticated staff role and 403.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-010",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$missing_csrf_clinic_action_status\" = \"403\"",
+      "independent_target": "tests/browser/scenarios/test_clinic_decision.py",
+      "evidence_excerpt": [
+        "assert unprotected.status == 403"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Clinic action missing CSRF: compare active staff session and protected POST path.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-011",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$missing_csrf_clinic_login_status\" = \"403\"",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "assert clinic_login_without_csrf.status == 403"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Clinic login missing CSRF: compare POST endpoint and active browser state.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-012",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$staff_create_status\" = \"302\"",
+      "independent_target": "tests/browser/scenarios/test_staff_portal.py",
+      "evidence_excerpt": [
+        "assert creation_response.value.status == 302"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Successful admin staff creation: compare redirect 302 and persisted enabled account.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-013",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "echo \"Audit event was unexpectedly updateable\"; exit 1",
+      "independent_target": "tests/system/scenarios/test_staff_security.py",
+      "evidence_excerpt": [
+        "assert_audit_row_immutable(database.manifest, values, audit_row_id)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Append-only audit UPDATE: independent DO-block trigger check differs from legacy rejected psql mutation; verify trigger-specific rejection.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-014",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "echo \"Audit event was unexpectedly deletable\"; exit 1",
+      "independent_target": "tests/system/scenarios/test_staff_security.py",
+      "evidence_excerpt": [
+        "assert_audit_row_immutable(database.manifest, values, audit_row_id)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Append-only audit DELETE: independent DO-block trigger check differs from legacy rejected psql mutation; verify trigger-specific rejection.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-015",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$wrong_read_status\" = \"404\"",
+      "independent_target": "tests/system/scenarios/test_appointment.py",
+      "evidence_excerpt": [
+        "driver.treatment(case, user_id=0, expected=404)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Non-owner treatment read: both use userId=0; verify same 404 route.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-016",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$wrong_response_status\" = \"404\"",
+      "independent_target": "tests/system/scenarios/test_appointment.py",
+      "evidence_excerpt": [
+        "driver.respond(case, user_id=0, expected=404)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Non-owner treatment response: both use userId=0; verify same 404 POST.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-017",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$updated_duration\" != \"$initial_duration\"",
+      "independent_target": "tests/system/scenarios/test_appointment.py",
+      "evidence_excerpt": [
+        "lambda values: any(isinstance(value, str) and value.startswith(\"P\")\n                                  and value not in prior_duration for value in values),"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Patient BPMN duration must change after acceptance; compare timer and process-variable sampling semantics.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-018",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "assert sum(x[\"kind\"]==\"CLINIC_DECISION_AVAILABLE\"",
+      "independent_target": "tests/system/scenarios/test_notifications.py",
+      "evidence_excerpt": [
+        "matches = wait_until(matching, lambda entries: len(entries) == 1,",
+        "assert notice[\"readAt\"] is None"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Exactly one decision notification: compare kind, treatment ownership, unread state, and observation deadline.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-019",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$cancelled_invoice_count\" = \"0\"",
+      "independent_target": "tests/system/scenarios/test_alternatives.py",
+      "evidence_excerpt": [
+        "assert database.invoice_count(case.treatment_id) == 0"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Canceled alternative must not create invoice; compare invoice count in committed database.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-020",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$repeated_rejection_status\" = \"409\"",
+      "independent_target": "tests/system/scenarios/test_alternatives.py",
+      "evidence_excerpt": [
+        "driver.respond(case, accepted=True, expected=409)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Repeated patient acceptance after cancellation rejects with HTTP 409; compare unchanged final state.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-021",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$feedback_count\" = \"1\"",
+      "independent_target": "tests/system/scenarios/test_feedback_checkout.py",
+      "evidence_excerpt": [
+        "assert database.feedback_rows(case.treatment_id) == [\n        (case.user_id, \"Excellent\", \"Synthetic quality check\")\n    ]"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Exactly one persisted feedback row with expected patient/rating/comments.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-022",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$other_patient_invoice_status\" = \"404\"",
+      "independent_target": "tests/system/scenarios/test_feedback_checkout.py",
+      "evidence_excerpt": [
+        "driver.invoice(case, user_id=999999, expected=404)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Invoice view using non-owner userId=999999 must return HTTP 404.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-023",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "grep -Fq \"Demonstration only\"",
+      "independent_target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
+      "evidence_excerpt": [
+        "expect(page.get_by_text(\"Demonstration only.\")).to_be_visible()"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Demo checkout disclaimer must appear in real patient UI, not just server template.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-024",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "grep -Fq \"No payment has been processed\"",
+      "independent_target": "tests/browser/scenarios/test_feedback_checkout_ui.py",
+      "evidence_excerpt": [
+        "expect(page.get_by_text(\"No payment has been processed.\", exact=False)).to_be_visible()"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "No-payment disclaimer must appear in real patient UI, not just server template.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-025",
+      "legacy_source": "scripts/runtime-workflow-smoke.sh",
+      "legacy_assertion": "test \"$patient_logout_status\" = \"302\"",
+      "independent_target": "tests/browser/scenarios/test_patient_auth.py",
+      "evidence_excerpt": [
+        "with page.expect_response(\n            lambda response: response.url == origin + \"/logout\"\n            and response.request.method == \"POST\") as logout_response:\n        page.locator(\"form.patient-logout button[type='submit']\").click()\n    assert logout_response.value.status == 302"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Logout POST must redirect 302 and revoke access to protected dashboard.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-026",
+      "legacy_source": "scripts/verify-kafka-crash-window.sh",
+      "legacy_assertion": "if [ \"${GITHUB_ACTIONS:-}\" != \"true\" ] || [ \"${CLINIC_ALLOW_OFFSET_RESET_IN_CI:-}\" != \"1\" ]; then",
+      "independent_target": "scripts/test_kafka_crash_window.py",
+      "evidence_excerpt": [
+        "if (os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
+        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\"):"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "CI-only offset rewind: new guard also restricts repo and branch; prove no reset occurs outside authorized ephemeral runner.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-027",
+      "legacy_source": "scripts/verify-kafka-crash-window.sh",
+      "legacy_assertion": "test \"$end_offset\" -gt 0",
+      "independent_target": "scripts/test_kafka_crash_window.py",
+      "evidence_excerpt": [
+        "if before_dlt < 1 or end_offset <= 0:",
+        "previous_offset = caught_up(manifest, end_offset)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Kafka input end offset must be positive before reset; preserve DLT initial-state precondition.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-028",
+      "legacy_source": "scripts/verify-kafka-crash-window.sh",
+      "legacy_assertion": "if [[ \"$rewound\" =~ ^[0-9]+$ ]] && [ \"$rewound\" -lt \"$committed\" ]; then",
+      "independent_target": "scripts/test_kafka_crash_window.py",
+      "evidence_excerpt": [
+        "\"clinic-server\")",
+        "\"--reset-offsets\", \"--to-earliest\", \"--execute\"",
+        "if rewound < previously_committed:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "SIGKILL inactive lab consumer; reset only synthetic lab/order-topic offset and prove decreased committed offset.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-029",
+      "legacy_source": "scripts/verify-kafka-crash-window.sh",
+      "legacy_assertion": "test \"$order_count\" = \"1\"",
+      "independent_target": "scripts/test_kafka_crash_window.py",
+      "evidence_excerpt": [
+        "replay_reached_end(manifest, end_offset, before_dlt)",
+        "check_one_process_and_order(manifest, values, order_id, treatment_id)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Following rewind, replay must catch up, re-quarantine malformed payload and preserve one row and one BPMN process.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-030",
+      "legacy_source": "scripts/verify-kafka-recovery.sh",
+      "legacy_assertion": "test \"$before_dlt\" -ge 1",
+      "independent_target": "scripts/test_kafka_broker_restart.py",
+      "evidence_excerpt": [
+        "if before_dlt < 1:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Initial DLT records must exist before broker/consumer restart; compare topic offsets.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-031",
+      "legacy_source": "scripts/verify-kafka-recovery.sh",
+      "legacy_assertion": "test \"$after_restart\" = \"$before_dlt\" || {",
+      "independent_target": "scripts/test_kafka_broker_restart.py",
+      "evidence_excerpt": [
+        "if after_restart != before_dlt:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Restarted broker must preserve exact DLT end offset while consumer is stopped.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-032",
+      "legacy_source": "scripts/verify-kafka-recovery.sh",
+      "legacy_assertion": "if [ \"$current_dlt\" -gt \"$before_dlt\" ]; then",
+      "independent_target": "scripts/test_kafka_broker_restart.py",
+      "evidence_excerpt": [
+        "while topic_end(manifest, \"order-topic.DLT\") <= before_dlt:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Recovered consumer must quarantine new malformed event; same one-partition input ordering is required.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-033",
+      "legacy_source": "scripts/verify-kafka-recovery.sh",
+      "legacy_assertion": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Replay created duplicate lab process\"' \"$order_id\"",
+      "independent_target": "scripts/test_kafka_broker_restart.py",
+      "evidence_excerpt": [
+        "if history_count(manifest, values, order_id) != 1:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Completed order must still have one matching historic BPMN process after restart.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-034",
+      "legacy_source": "scripts/verify-lab-error-rollback.sh",
+      "legacy_assertion": "test \"$before_history\" = \"1\" || {",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert before_history == 1"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Before direct Camunda correlation, exactly one historic lab process must exist.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-035",
+      "legacy_source": "scripts/verify-lab-error-rollback.sh",
+      "legacy_assertion": "test \"$before_order_state\" = \"LAB_WORKFLOW_COMPLETED\"",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert before_rows[0].status == \"LAB_WORKFLOW_COMPLETED\""
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Before correlation, the synthetic persisted order must be LAB_WORKFLOW_COMPLETED.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-036",
+      "legacy_source": "scripts/verify-lab-error-rollback.sh",
+      "legacy_assertion": "if [ \"$http_status\" -lt 400 ]; then",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert rejection_status >= 400"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Duplicate Camunda lab-process message must yield HTTP error; compare exact rejected operation and status class.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-037",
+      "legacy_source": "scripts/verify-lab-error-rollback.sh",
+      "legacy_assertion": "if [ \"$after_history\" != \"$before_history\" ]; then",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert camunda.lab_order_history_count(order.order_id) == before_history"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Failed duplicate start must not increase historic BPMN process count.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-038",
+      "legacy_source": "scripts/verify-lab-error-rollback.sh",
+      "legacy_assertion": "test \"$after_order_state\" = \"$before_order_state\" || {",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert database.lab_orders(case.treatment_id) == before_rows"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Failed duplicate start must preserve persisted lab order; independent compares entire row not only status.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-039",
+      "legacy_source": "scripts/verify-live-kafka-recovery.sh",
+      "legacy_assertion": "test -n \"$before_process\"",
+      "independent_target": "scripts/test_live_kafka_outage.py",
+      "evidence_excerpt": [
+        "if not before_process:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Existing clinic-server container identity must be nonempty before stopping Kafka.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-040",
+      "legacy_source": "scripts/verify-live-kafka-recovery.sh",
+      "legacy_assertion": "test \"$after_stop_process\" = \"$before_process\" || {",
+      "independent_target": "scripts/test_live_kafka_outage.py",
+      "evidence_excerpt": [
+        "if server_container(manifest) != before_process:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Stop only Kafka and preserve same clinic-server container, while Camunda remains responsive.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-041",
+      "legacy_source": "scripts/verify-live-kafka-recovery.sh",
+      "legacy_assertion": "if [ \"$offset\" -gt \"$before_dlt\" ]; then",
+      "independent_target": "scripts/test_live_kafka_outage.py",
+      "evidence_excerpt": [
+        "while topic_end(manifest, \"order-topic.DLT\") <= before_dlt:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Post-outage new malformed record must advance DLT end offset, proving listener resumed.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-042",
+      "legacy_source": "scripts/verify-live-kafka-recovery.sh",
+      "legacy_assertion": "python3 -c 'import json,sys; items=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in items)==1, \"Duplicate lab process after Kafka outage\"' \"$order_id\"",
+      "independent_target": "scripts/test_live_kafka_outage.py",
+      "evidence_excerpt": [
+        "if history_count(manifest, values, order_id) != 1:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Same completed order must retain one historic BPMN process across live broker interruption.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-043",
+      "legacy_source": "scripts/verify-populated-schema-baseline.sh",
+      "legacy_assertion": "grep -qx 'CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true' .env",
+      "independent_target": "scripts/test_flyway_baseline.py",
+      "evidence_excerpt": [
+        "if revised.splitlines().count(\"CLINIC_FLYWAY_BASELINE_ON_MIGRATE=true\") != 1:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Flyway baseline flag must be enabled once; candidate edits generated private test.env rather than legacy development .env.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-044",
+      "legacy_source": "scripts/verify-populated-schema-baseline.sh",
+      "legacy_assertion": "test \"$versions\" = \"0,1,2,3,4,5,6\" || { echo \"Unexpected migrated schema history: $versions\"; exit 1; }",
+      "independent_target": "scripts/test_flyway_baseline.py",
+      "evidence_excerpt": [
+        "if versions != EXPECTED_VERSIONS:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Populated-schema history after baseline must report successful versions 0,1,2,3,4,5,6.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-045",
+      "legacy_source": "scripts/verify-populated-schema-baseline.sh",
+      "legacy_assertion": "test \"$before_users\" = \"$(db_count users)\"",
+      "independent_target": "scripts/test_flyway_baseline.py",
+      "evidence_excerpt": [
+        "\"users\", \"treatment\", \"clinic_staff_accounts\"",
+        "if after != before:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "User table counts before and after baseline must remain equal in same PostgreSQL volume.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-046",
+      "legacy_source": "scripts/verify-populated-schema-baseline.sh",
+      "legacy_assertion": "test \"$before_lab_orders\" = \"$(db_count lab_orders)\"",
+      "independent_target": "scripts/test_flyway_baseline.py",
+      "evidence_excerpt": [
+        "\"lab_orders\",",
+        "if after != before:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Lab order table counts before and after baseline must remain equal in same PostgreSQL volume.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-047",
+      "legacy_source": "scripts/verify-populated-schema-baseline.sh",
+      "legacy_assertion": "test \"$before_notifications\" = \"$(db_count patient_notifications)\"",
+      "independent_target": "scripts/test_flyway_baseline.py",
+      "evidence_excerpt": [
+        "\"patient_notifications\",",
+        "if after != before:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Patient notification counts before and after baseline must remain equal.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-048",
+      "legacy_source": "scripts/verify-queued-order-recovery.sh",
+      "legacy_assertion": "test \"$count\" = \"0\"",
+      "independent_target": "scripts/test_queued_order_recovery.py",
+      "evidence_excerpt": [
+        "if database.lab_orders(case.treatment_id) != []:"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Confirmed synthetic patient must have zero existing lab orders immediately before Kafka outage; one-second timer creates race.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-049",
+      "legacy_source": "scripts/verify-queued-order-recovery.sh",
+      "legacy_assertion": "if [ \"$queued\" != true ]; then echo \"BPMN did not persist QUEUED order during outage\" >&2; docker compose logs --no-color --tail=100 clinic-server; exit 1; fi",
+      "independent_target": "scripts/test_queued_order_recovery.py",
+      "evidence_excerpt": [
+        "order = pending_order(rows)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "With Kafka down, exactly one persisted unpublished QUEUED lab order must appear.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-050",
+      "legacy_source": "scripts/verify-queued-order-recovery.sh",
+      "legacy_assertion": "test \"$persisted_state\" = \"QUEUED\" || {",
+      "independent_target": "scripts/test_queued_order_recovery.py",
+      "evidence_excerpt": [
+        "persisted = pending_order(database.lab_orders(case.treatment_id))"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Following SIGKILL while Kafka is down, same QUEUED order identity and state must persist.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-051",
+      "legacy_source": "scripts/verify-queued-order-recovery.sh",
+      "legacy_assertion": "if [ \"$completed\" != true ]; then echo \"Queued order not completed after recovery: $state\" >&2; docker compose logs --no-color --tail=150 clinic-server kafka; exit 1; fi",
+      "independent_target": "scripts/test_queued_order_recovery.py",
+      "evidence_excerpt": [
+        "completed_once(database.lab_orders(case.treatment_id), order.order_id)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "After broker/server restart, same order must eventually reach completed state exactly once.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-052",
+      "legacy_source": "scripts/verify-queued-order-recovery.sh",
+      "legacy_assertion": "printf '%s' \"$history\" | python3 -c 'import json,sys; vals=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in vals)==1, \"Duplicate lab process\"' \"$order_id\"",
+      "independent_target": "scripts/test_queued_order_recovery.py",
+      "evidence_excerpt": [
+        "lambda: observe_history_count(camunda, order.order_id, report),",
+        "if count > 1:",
+        "completed_once(database.lab_orders(case.treatment_id), order.order_id)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Recovery check polls real Camunda history for exactly one lab process; temporary HTTP/transport failures are retried within a fixed deadline while duplicate process counts fail immediately.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-053",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert published, \"Expected local development ports\"",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "published = published_ports(development_compose_config)",
+        "assert published, \"Expected local development ports\""
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Development Compose must publish ports; candidate reads Compose config while runtime tests use isolated stack.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-054",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert address == \"127.0.0.1\", (",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "assert all(port.get(\"host_ip\") == \"127.0.0.1\" for _, port in published)"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "All published host IPs in development Compose must be 127.0.0.1.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-055",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "docker compose exec -T postgres pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "\"postgres\", \"pg_isready\",",
+        "\"-U\", values[\"POSTGRES_USER\"], \"-d\", values[\"POSTGRES_DB\"]",
+        "assert \"accepting connections\" in status"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "PostgreSQL pg_isready must succeed; candidate probes owned sandbox rather than legacy dev stack.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-056",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "\"/opt/bitnami/kafka/bin/kafka-topics.sh\",",
+        "\"--bootstrap-server\", \"kafka:9092\", \"--list\",",
+        "topics = owned_compose("
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Kafka broker topics CLI must list topics on real container; candidate uses owned sandbox.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-057",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if curl --fail --silent http://localhost/login >/dev/null; then",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "base = test_runner.published_port(sandbox, \"clinic-client\", 8081)",
+        "with request.urlopen(base + \"/login\", timeout=10) as response:",
+        "assert response.status == 200"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Patient /login must return HTTP 200 on published loopback client.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-058",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if [ -n \"$response\" ] && printf '%s' \"$response\" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(item.get(\"key\")==key for item in data) else 1)' \"$process_key\"; then",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "definitions = camunda.query(\"/process-definition\", key=process_key)",
+        "assert any(item.get(\"key\") == process_key for item in definitions"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Each expected Camunda BPMN process key must be deployed in authenticated engine-rest response.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-059",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if [ \"$deployed\" != true ]; then",
+      "independent_target": "tests/system/scenarios/test_ci_readiness.py",
+      "evidence_excerpt": [
+        "BPMN_KEYS = (\"user_process\", \"dental_clinic_process\", \"lab_process\")",
+        "assert any(item.get(\"key\") == process_key for item in definitions"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Missing any one of three BPMN process keys must fail the readiness check.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-060",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "python3 -c 'import json,sys; items=json.load(sys.stdin); order=sys.argv[1]; assert sum(x.get(\"value\")==order for x in items)==1, \"Duplicate Kafka event started another lab process\"' \"$order_id\"",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "publish_duplicate(sandbox, order.order_id, case.treatment_id,",
+        "assert camunda.lab_order_history_count(order.order_id) == 1"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Duplicate completed Kafka event must not start another historic lab process; verify processing barrier.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-061",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "test \"$state\" = \"LAB_WORKFLOW_COMPLETED\"",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "assert after_replay[0].status == \"LAB_WORKFLOW_COMPLETED\"",
+        "assert after_replay[0].completed is True"
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Duplicate Kafka event must leave same persistent lab order completed.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-062",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if [ \"$dead_letter\" != '{not-json' ]; then",
+      "independent_target": "tests/system/scenarios/test_lab_order.py",
+      "evidence_excerpt": [
+        "publish_malformed_fixture(sandbox)",
+        "quarantined = read_quarantined_fixture(sandbox)",
+        "assert quarantined == \"{not-json\""
+      ],
+      "review_level": "REVIEW_PENDING",
+      "source_level_finding": "Malformed event must reach DLT with exact '{not-json' content after earlier duplicate.",
+      "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
+    },
+    {
+      "id": "P-063",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "if python3 scripts/replay-lab-dead-letter.py \\",
+      "independent_target": "scripts/test_lab_dead_letter_replay.py",
+      "evidence_excerpt": [
+        "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+        "published.assert_not_called()",
+        "audited.assert_not_called()"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI executes dead-letter replay CLI against live DB/Kafka; candidate only unit-mocks source and persisted order.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-064",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt",
+      "independent_target": "scripts/test_lab_dead_letter_replay.py",
+      "evidence_excerpt": [
+        "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
+        "published.assert_not_called()",
+        "audited.assert_not_called()"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI reads the live replay CLI error text; candidate matches a mocked ReplayError, not subprocess output.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-065",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert data[\"status\"] == \"ok\", data",
+      "independent_target": "scripts/test_lab_operations_report.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"status\"], \"ok\")"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI reads live operational report; candidate mocks DB/Kafka collectors and checks synthetic status=ok.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-066",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert data[\"states\"][\"LAB_WORKFLOW_COMPLETED\"] >= 2, data",
+      "independent_target": "scripts/test_lab_operations_report.py",
+      "evidence_excerpt": [
+        "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI asserts >=2 live completed orders; candidate uses synthetic aggregate counts.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-067",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert data[\"kafka\"][\"dead_letter_end_offset_sum\"] >= 1, data",
+      "independent_target": "scripts/test_lab_operations_report.py",
+      "evidence_excerpt": [
+        "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI checks nonempty real DLT offset; candidate supplies mocked DLT count.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-068",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert data[\"kafka\"][\"lab_consumer_lag\"] == 0, data",
+      "independent_target": "scripts/test_lab_operations_report.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI checks actual consumer lag=0; candidate uses mocked broker metric.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-069",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert all(data[\"states\"][state] >= 0 for state in",
+      "independent_target": "scripts/test_lab_operations_report.py",
+      "evidence_excerpt": [
+        "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI checks live nonnegative state counts; candidate uses synthetic aggregate dictionary.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-070",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert preview[\"mode\"] == \"dry_run\", preview",
+      "independent_target": "scripts/test_lab_alert_dispatch.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"mode\"], \"dry_run\")"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI executes alert-dispatch with its live generated snapshot; candidate uses synthetic file and mocked delivery.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-071",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert preview[\"events\"] == [], preview",
+      "independent_target": "scripts/test_lab_alert_dispatch.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"events\"], [])"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI requires no alert events from live snapshot; candidate uses clean synthetic snapshot.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-072",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert preview[\"state_written\"] is False, preview",
+      "independent_target": "scripts/test_lab_alert_dispatch.py",
+      "evidence_excerpt": [
+        "self.assertFalse(result[\"state_written\"])"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI requires no alert state written; candidate checks synthetic dry-run and mocked delivery.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-073",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "test ! -e \"$temp_dir/alert-state.json\"",
+      "independent_target": "scripts/test_lab_alert_dispatch.py",
+      "evidence_excerpt": [
+        "self.assertFalse(state.exists())"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI checks no state file remains from CLI execution; candidate checks only local temporary-file unit path.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-074",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "test ! -e \"$temp_dir/alert-state.json.lock\"",
+      "independent_target": "scripts/test_lab_alert_dispatch.py",
+      "evidence_excerpt": [
+        "self.assertFalse(Path(str(state) + \".lock\").exists())"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI checks no lock file remains from CLI execution; candidate checks only local temporary-file unit path.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-075",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert result[\"report\"][\"status\"] == \"ok\", result",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"report\"][\"status\"], \"ok\")"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI runs integrated operations check against live Kafka/DB; candidate mocks child process invocation.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-076",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert result[\"alerts\"][\"mode\"] == \"dry_run\", result",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI verifies real dry-run aggregator; candidate uses synthetic subprocess JSON outputs.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-077",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert result[\"alerts\"][\"state_written\"] is False, result",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertFalse(result[\"alerts\"][\"state_written\"])"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI verifies no state written by integrated check; candidate mocks subprocess responses.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-078",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert result[\"alerts\"][\"events\"] == [], result",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"alerts\"][\"events\"], [])"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI requires no live generated alerts; candidate uses synthetic clean aggregate.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-079",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "assert result[\"report\"][\"kafka\"][\"lab_consumer_lag\"] == 0, result",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI requires real lab consumer lag 0; candidate inserts lag=0 into synthetic aggregate.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-080",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "test ! -e \"$temp_dir/alert-state.json\"",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertFalse(state.exists())"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI verifies no state file after real integrated check; candidate relies on mocked child subprocess.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    },
+    {
+      "id": "P-081",
+      "legacy_source": ".github/workflows/verify-clinic.yml",
+      "legacy_assertion": "test ! -e \"$temp_dir/alert-state.json.lock\"",
+      "independent_target": "scripts/test_lab_ops_check.py",
+      "evidence_excerpt": [
+        "self.assertFalse(Path(str(state) + \".lock\").exists())"
+      ],
+      "review_level": "RELATED_ONLY",
+      "source_level_finding": "Original CI verifies no lock file after real integrated check; candidate relies on mocked child subprocess.",
+      "remaining_gate": "Exercise identical CLI path against live isolated PostgreSQL/Kafka state, verify command exit/output and side effects before considering equivalence."
+    }
+  ]
+}

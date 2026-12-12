@@ -1,0 +1,474 @@
+name: Verify clinic modules
+
+on:
+  push:
+    branches:
+      - main
+      - fix/verified-defects-2026-12-07
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Superseded commits should not keep building the full Docker stack.
+# PR validation and push validation use separate groups.
+concurrency:
+  group: verify-clinic-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: clinic-server/pom.xml
+      - name: Test clinic-server using local test runner
+        run: python3 scripts/test_runner.py unit --suite server
+      - name: Validate crash-window test script syntax
+        run: bash -n scripts/verify-kafka-crash-window.sh
+      - name: Test Python operational utilities using local runner
+        run: python3 scripts/test_runner.py unit --suite python
+      - name: Preserve server and Python verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-python-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  client-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: clinic-client/pom.xml
+      - name: Test clinic-client using local test runner
+        run: python3 scripts/test_runner.py unit --suite client
+      - name: Preserve client verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  compose-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare development environment
+        run: cp .env.example .env
+
+      - name: Validate Docker Compose configuration
+        run: |
+          docker compose config --quiet
+          docker compose config --format json > /tmp/clinic-compose-config.json
+          python3 - <<'PY'
+          import json
+
+          with open("/tmp/clinic-compose-config.json", encoding="utf-8") as handle:
+              config = json.load(handle)
+
+          published = [(service, port) for service, data in config["services"].items()
+                       for port in data.get("ports", [])]
+          assert published, "Expected local development ports"
+          for service, port in published:
+              address = port.get("host_ip")
+              assert address == "127.0.0.1", (
+                  f"{service} published port {port.get('published')} on {address}, "
+                  "expected 127.0.0.1 only"
+              )
+          print(f"Verified {len(published)} loopback-only published ports.")
+          PY
+
+      - name: Build and start the application stack
+        run: docker compose up --build --detach
+
+      - name: Verify PostgreSQL
+        run: |
+          set -a
+          . ./.env
+          set +a
+          docker compose exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+
+      - name: Verify Kafka broker
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then
+              echo "Kafka is accepting client connections."
+              docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic --partitions 1 --replication-factor 1
+              docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic order-topic.DLT --partitions 1 --replication-factor 1
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --no-color zookeeper kafka
+          exit 1
+
+      - name: Verify patient login page
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost/login >/dev/null; then
+              echo "Patient login page is responding."
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color clinic-server clinic-client
+          exit 1
+
+      - name: Verify Camunda BPMN deployment
+        run: |
+          set -a
+          . ./.env
+          set +a
+          for process_key in user_process dental_clinic_process lab_process; do
+            deployed=false
+            for attempt in $(seq 1 60); do
+              response=$(curl --fail --silent --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" "http://localhost:$SERVER_PORT/engine-rest/process-definition?key=$process_key" 2>/dev/null || true)
+              if [ -n "$response" ] && printf '%s' "$response" | python3 -c 'import json,sys; key=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(item.get("key")==key for item in data) else 1)' "$process_key"; then
+                echo "Deployed BPMN process: $process_key"
+                deployed=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$deployed" != true ]; then
+              echo "BPMN process was not available after waiting: $process_key"
+              docker compose logs --no-color clinic-server
+              exit 1
+            fi
+          done
+
+      - name: Exercise correlated patient and clinic workflows
+        run: bash scripts/runtime-workflow-smoke.sh
+
+      - name: Verify duplicate Kafka delivery is idempotent
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          base_url="http://localhost:$SERVER_PORT"
+          order_id=$(cat /tmp/clinic-ci-lab-order-id)
+          treatment_id=$(cat /tmp/clinic-ci-lab-treatment-id)
+
+          # The preceding test created the actual order via the BPMN special-
+          # treatment path. Replay that same event and verify it was deduplicated.
+          printf '{"orderId":"%s","treatmentId":%s,"treatmentType":"Teeth Whitening"}\n' "$order_id" "$treatment_id" |
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
+
+          sleep 5
+          history=$(curl --fail --silent --show-error --user "$CAMUNDA_USER:$CAMUNDA_PASSWORD" \
+            "$base_url/engine-rest/history/variable-instance?processDefinitionKey=lab_process&variableName=orderId")
+          printf '%s' "$history" |
+            python3 -c 'import json,sys; items=json.load(sys.stdin); order=sys.argv[1]; assert sum(x.get("value")==order for x in items)==1, "Duplicate Kafka event started another lab process"' "$order_id"
+
+          state=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+            -tAc "SELECT status FROM lab_orders WHERE order_id='$order_id';" | tr -d '[:space:]')
+          test "$state" = "LAB_WORKFLOW_COMPLETED"
+          echo "Kafka replay did not duplicate the laboratory process; persisted order remains complete."
+
+      - name: Verify invalid Kafka events are quarantined
+        run: |
+          set -euo pipefail
+          # Publish one malformed event after the successful lab scenario.
+          printf '{not-json\n' |
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-topic
+
+          # Consume from the dedicated quarantine topic; fail if the message
+          # never arrives (previously malformed events could retry indefinitely).
+          # A new Kafka console consumer needs time for startup and partition
+          # assignment. Repeated 1.5-second consumers previously timed out even
+          # when the DLT offset proved that the record had been published.
+          dead_letter=$(docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-console-consumer.sh \
+            --bootstrap-server kafka:9092 --topic order-topic.DLT \
+            --from-beginning --max-messages 1 --timeout-ms 20000 2>/dev/null || true)
+          if [ "$dead_letter" != '{not-json' ]; then
+            echo "Kafka DLT verification failed; captured record: [$dead_letter]" >&2
+            echo "Input topic offsets:" >&2
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic order-topic || true
+            echo "Dead-letter topic offsets:" >&2
+            docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic order-topic.DLT || true
+            echo "Consumer and recoverer diagnostics:" >&2
+            docker compose logs --no-color --tail=120 clinic-server || true
+            exit 1
+          fi
+          echo "Malformed lab event reached the dedicated Kafka dead-letter topic."
+
+      - name: Reject dead-letter replay of completed laboratory order
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          order_id=$(cat /tmp/clinic-ci-lab-order-id)
+          treatment_id=$(cat /tmp/clinic-ci-lab-treatment-id)
+          python3 -c 'import json,sys; print(json.dumps({"orderId":sys.argv[1],"treatmentId":int(sys.argv[2]),"treatmentType":"Teeth Whitening"}))' "$order_id" "$treatment_id" > /tmp/clinic-ci-replay.json
+          if python3 scripts/replay-lab-dead-letter.py \
+              --event /tmp/clinic-ci-replay.json --source-partition 0 --source-offset 0 \
+              --accept-unparseable-source > /tmp/clinic-ci-replay-output.txt 2>&1; then
+            echo "Unsafe replay preview accepted a completed lab order." >&2
+            exit 1
+          fi
+          grep -Fq 'LAB_WORKFLOW_COMPLETED' /tmp/clinic-ci-replay-output.txt
+          echo "Replay guard correctly rejected a completed laboratory order."
+
+      - name: Verify failed synchronous lab start is rolled back
+        run: bash scripts/verify-lab-error-rollback.sh
+
+      - name: Verify Kafka broker and consumer restart recovery
+        run: bash scripts/verify-kafka-recovery.sh
+
+      - name: Verify live clinic consumer reconnects after Kafka outage
+        run: bash scripts/verify-live-kafka-recovery.sh
+
+      - name: Verify queued lab order survives broker outage and unclean server shutdown
+        run: bash scripts/verify-queued-order-recovery.sh
+
+      - name: Verify crash-window replay after unclean server shutdown
+        env:
+          CLINIC_ALLOW_OFFSET_RESET_IN_CI: "1"
+        run: bash scripts/verify-kafka-crash-window.sh
+
+      - name: Verify read-only laboratory operations report
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          python3 scripts/lab-operations-report.py --fail-on-warning > /tmp/clinic-lab-operations.json
+          python3 - <<'PY'
+          import json
+
+          with open("/tmp/clinic-lab-operations.json", encoding="utf-8") as handle:
+              data = json.load(handle)
+          assert data["status"] == "ok", data
+          assert data["states"]["LAB_WORKFLOW_COMPLETED"] >= 2, data
+          assert data["kafka"]["dead_letter_end_offset_sum"] >= 1, data
+          assert data["kafka"]["lab_consumer_lag"] == 0, data
+          assert all(data["states"][state] >= 0 for state in
+                     ("QUEUED", "PUBLISHED", "PROCESSING", "LAB_WORKFLOW_COMPLETED"))
+          print("Aggregated lab state, consumer lag, and DLT history are available without patient identifiers.")
+          PY
+
+      - name: Verify alert preview leaves state and network untouched
+        run: |
+          set -euo pipefail
+          temp_dir=$(mktemp -d)
+          trap 'rm -rf "$temp_dir"' EXIT
+          python3 scripts/lab-alert-dispatch.py \
+            --snapshot /tmp/clinic-lab-operations.json \
+            --state-file "$temp_dir/alert-state.json" > "$temp_dir/alert-preview.json"
+          python3 - "$temp_dir/alert-preview.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              preview = json.load(handle)
+          assert preview["mode"] == "dry_run", preview
+          assert preview["events"] == [], preview
+          assert preview["state_written"] is False, preview
+          print("Alert preview was clean; no notification was sent.")
+          PY
+          test ! -e "$temp_dir/alert-state.json"
+          test ! -e "$temp_dir/alert-state.json.lock"
+
+      - name: Verify combined monitoring check remains a dry-run
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env
+          set +a
+          temp_dir=$(mktemp -d)
+          trap 'rm -rf "$temp_dir"' EXIT
+          python3 scripts/lab-ops-check.py \
+            --state-file "$temp_dir/alert-state.json" > "$temp_dir/check.json"
+          python3 - "$temp_dir/check.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              result = json.load(handle)
+          assert result["report"]["status"] == "ok", result
+          assert result["alerts"]["mode"] == "dry_run", result
+          assert result["alerts"]["state_written"] is False, result
+          assert result["alerts"]["events"] == [], result
+          assert result["report"]["kafka"]["lab_consumer_lag"] == 0, result
+          print("The combined report and alert preview completed with no delivery.")
+          PY
+          test ! -e "$temp_dir/alert-state.json"
+          test ! -e "$temp_dir/alert-state.json.lock"
+
+      - name: Rehearse baselining a populated PostgreSQL schema
+        run: bash scripts/verify-populated-schema-baseline.sh
+
+      - name: Show service status
+        if: always()
+        run: docker compose ps
+
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop and remove development stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  # The same entrypoint is available locally; keep the old functional recovery
+  # workflow separate until scenario and data ownership are independently verified.
+  sandbox-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify local test runner and sandbox guards
+        run: python3 scripts/test_runner.py unit --suite framework
+
+      - name: Verify isolated stack using developer's local entrypoint
+        run: python3 scripts/test_runner.py sandbox
+
+      - name: Verify two simultaneously running isolated application stacks
+        run: python3 scripts/test_parallel_isolation.py --output tests/reports/parallel-isolation.json
+
+      - name: Verify preserved legacy scripts and parity review anchors
+        run: python3 scripts/test_legacy_parity.py --output tests/reports/legacy-parity.json
+
+      - name: Preserve sandbox verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-runner-results
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Independently executable Stage 3+4 system scenarios. Legacy Bash recovery
+  # remains in compose-runtime until assertion-level equivalence is proven.
+  system-functional:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+
+      - name: Install pinned black-box test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+
+      - name: Verify system test adapters and runner selection safety
+        run: python3 scripts/test_runner.py unit --suite framework
+
+      - name: Run independent appointment, notification, staff, feedback and lab scenarios
+        run: python3 scripts/test_runner.py system
+
+      - name: Produce strict system requirement traceability
+        if: always()
+        run: |
+          junit=$(find tests/reports -name system-junit.xml -type f -print -quit 2>/dev/null || true)
+          python3 scripts/test_traceability.py --suite system \
+            --junit "${junit:-tests/reports/missing-system-junit.xml}" \
+            --output tests/reports/traceability-system.json --require-pass
+
+      - name: Upload independent system test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-system-functional
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Playwright is intentionally an optional, separate test layer. Wait for the
+  # API suite before starting another clean Docker/Maven image build to limit
+  # concurrent cold-cache Maven Central downloads (HTTP 429 on prior CI).
+  browser-acceptance:
+    needs: system-functional
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-browser.txt
+
+      - name: Install pinned browser acceptance dependencies
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-browser.txt
+
+      - name: Install headless Chromium and Linux browser dependencies
+        run: python3 -m playwright install --with-deps chromium
+
+      - name: Verify browser runner security and scenario selection
+        run: python3 scripts/test_runner.py unit --suite framework
+
+      - name: Exercise actual patient and staff portal in owned browser sandbox
+        run: python3 scripts/test_runner.py browser
+
+      - name: Produce strict browser requirement traceability
+        if: always()
+        run: |
+          junit=$(find tests/reports -name browser-junit.xml -type f -print -quit 2>/dev/null || true)
+          python3 scripts/test_traceability.py --suite browser \
+            --junit "${junit:-tests/reports/missing-browser-junit.xml}" \
+            --output tests/reports/traceability-browser.json --require-pass
+
+      - name: Upload browser JUnit, screenshots and safe test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-browser-acceptance
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # QA-02: five independent appointment scenarios, each with a fresh, owned
+  # Compose stack. Start after browser acceptance to avoid simultaneous Maven
+  # cold-cache builds and preserve the original CI workflow's stability.
+  repeatability:
+    needs: browser-acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+
+      - name: Install pinned independent test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+
+      - name: Verify QA-02 fitness harness contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+
+      - name: Run five fresh appointment scenarios with cleanup assertions
+        run: python3 scripts/test_repeatability.py --repetitions 5
+
+      - name: Upload distinct run evidence and aggregate repeatability verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa02-five-clean-runs
+          path: tests/reports/
+          if-no-files-found: warn
+          retention-days: 7

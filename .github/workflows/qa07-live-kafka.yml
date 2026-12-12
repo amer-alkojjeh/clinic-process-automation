@@ -1,0 +1,61 @@
+name: QA-07 isolated live Kafka recovery
+
+on:
+  push:
+    branches:
+      - fix/verified-defects-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qa07-live-kafka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owned-live-kafka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 155
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Wait for same-commit isolated Flyway rehearsal to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 520); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/qa07-flyway-rehearsal.yml/runs?head_sha=${GITHUB_SHA}&event=push&per_page=5" --jq '(.workflow_runs[0].status // "missing") + ":" + (.workflow_runs[0].conclusion // "pending")')
+            if [ "$state" = "completed:success" ]; then
+              echo "Isolated Flyway rehearsal completed for ${GITHUB_SHA}; successful dependency verified."
+              exit 0
+            fi
+            case "$state" in
+              completed:*) echo "Upstream CI result was not successful: $state" >&2; exit 1 ;;
+              missing:*|queued:*|requested:*|waiting:*|pending:*|in_progress:*) ;;
+              *) echo "Unexpected primary workflow state: $state" >&2; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "Isolated Flyway rehearsal did not finish in the bounded wait." >&2
+          exit 1
+      - name: Install system test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify framework and parity safety contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Rehearse live broker outage in a fresh owned sandbox
+        run: python3 scripts/test_live_kafka_outage.py
+      - name: Upload safe outage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-live-kafka-evidence
+          path: tests/reports/kafka-live-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn

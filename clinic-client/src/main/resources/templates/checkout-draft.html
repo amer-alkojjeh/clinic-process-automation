@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clinic checkout draft</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f5f6fa; color: #1b2533; margin: 0; padding: 2rem; }
+    main { background: white; max-width: 720px; margin: 2rem auto; padding: 2rem; border-radius: 12px; box-shadow: 0 3px 20px #0001; }
+    h1 { margin-top: 0; } .notice { border-left: 4px solid #536e9d; padding: .8rem 1rem; background: #eef3fb; }
+    dl { display: grid; grid-template-columns: minmax(160px, 1fr) 1fr; gap: .75rem; }
+    dt { color: #566070; } dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .total { font-weight: bold; font-size: 1.2rem; border-top: 1px solid #ddd; padding-top: 1rem; }
+    a { color: #2457a6; } footer { margin-top: 2rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Checkout draft</h1>
+  <p class="notice"><strong>Demonstration only.</strong> This document is a provisional checkout summary,
+    not a tax invoice, payment request, or payment receipt. No payment has been processed.</p>
+  <dl>
+    <dt>Draft reference</dt><dd th:text="${invoice.id}">1</dd>
+    <dt>Treatment reference</dt><dd th:text="${invoice.treatmentId}">1</dd>
+    <dt>Treatment</dt><dd th:text="${invoice.treatmentType}">Service</dd>
+    <dt>Created</dt><dd th:text="${invoice.createdAt}">Date</dd>
+    <dt>Status</dt><dd th:text="${invoice.status}">DRAFT</dd>
+    <dt>Currency</dt><dd th:text="${invoice.currency}">USD</dd>
+    <dt>Demonstration subtotal</dt><dd th:text="${invoice.subtotal}">30.00</dd>
+    <dt>Demonstration discount rate</dt><dd th:text="${invoice.discountRate}">0.1000</dd>
+    <dt>Discount amount</dt><dd th:text="${invoice.discountAmount}">3.00</dd>
+    <dt class="total">Demo total</dt><dd class="total" th:text="|${invoice.total} ${invoice.currency}|">27.00 USD</dd>
+  </dl>
+  <footer><a th:href="@{/dashboard}">Back to treatment history</a></footer>
+</main>
+</body>
+</html>

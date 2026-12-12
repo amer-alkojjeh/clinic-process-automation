@@ -30,33 +30,22 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 
-				<form class="login100-form validate-form">
-
-					<p>Your request has been altered by the clinic as follows:  </p> <br>
-					<input type = hidden name = "tid" th:value="${tid}" readonly/></p>
-					<input type = hidden name = "id" th:value="${id}" readonly/></p>
-
-					<p><b>Date:</b> <input th:value="${date}" readonly/></p>
-					<p><b>Time:</b> <input th:value="${time}"  id="time" readonly/> </p>
-					<p><b>Treatment:</b> <input th:value="${type}" readonly/> </p>
-					<p><b>Notes:</b> <input th:value="${note}" readonly/>  </p>
-					<p><b>Comments:</b> <input style="word-wrap: break-word;" type="text" th:value="${comment}" readonly/> </p>
-
-					<br>
-					<p>Please confirm the changes</p>
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="confirmAlteration">
-							Confirm
-						</button>
-					</div>
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="declineAlteration">
-							Deny
-						</button>
-					</div>
-					<br>
-					<p>If you decline you will need to start the process from the beginning.</p>
-				</form>
+				<form class="login100-form validate-form" th:action="@{/respondToTreatment}" method="post">
+                    <p>The clinic proposed an alteration to your appointment. Please review the details and respond.</p><br>
+                    <input type="hidden" name="treatmentId" th:value="${tid}"/>
+                    <p><b>Date:</b> <input th:value="${date}" readonly/></p>
+                    <p><b>Time:</b> <input th:value="${time}" readonly/></p>
+                    <p><b>Treatment:</b> <input th:value="${type}" readonly/></p>
+                    <p><b>Notes:</b> <input th:value="${note}" readonly/></p>
+                    <p><b>Comments:</b> <input style="word-wrap: break-word;" type="text" th:value="${comment}" readonly/></p>
+                    <br>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit" name="accepted" value="true">Accept alteration</button>
+                    </div>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit" name="accepted" value="false">Decline alteration</button>
+                    </div>
+                </form>
 			</div>
 		</div>
 	</div>
