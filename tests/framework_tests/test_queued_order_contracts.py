@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import Mock
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS) not in sys.path:
@@ -10,6 +11,7 @@ if str(SCRIPTS) not in sys.path:
 
 import test_queued_order_recovery as queued
 from tests.system.framework.database import LabOrder
+from tests.system.framework.clients import ApiFailure
 
 
 class QueuedRecoveryContracts(unittest.TestCase):
@@ -62,6 +64,44 @@ class QueuedRecoveryContracts(unittest.TestCase):
         self.assertEqual(
             len(queued.sanitized_queue_status([self.order] * 4)["order_states"]), 3
         )
+
+    def test_camunda_history_transient_failures_are_bounded_by_polling(self):
+        for suffix, category in (
+            ("expected HTTP 200, received HTTP 500", "HTTP_500"),
+            ("expected HTTP 200, received HTTP 502", "HTTP_502"),
+            ("expected HTTP 200, received HTTP 503", "HTTP_503"),
+            ("expected HTTP 200, received HTTP 504", "HTTP_504"),
+            ("transport failure: TimeoutError", "TRANSPORT"),
+        ):
+            with self.subTest(category=category):
+                api = Mock()
+                api.lab_order_history_count.side_effect = [
+                    ApiFailure("GET /engine-rest/history/variable-instance: " + suffix),
+                    1,
+                ]
+                report = {}
+                self.assertIsNone(
+                    queued.observe_history_count(api, self.order.order_id, report)
+                )
+                self.assertEqual(report["transient_history_api_retries"], 1)
+                self.assertEqual(report["last_transient_history_api_error"], category)
+                self.assertEqual(
+                    queued.observe_history_count(api, self.order.order_id, report), 1
+                )
+
+    def test_history_refuses_auth_and_query_errors(self):
+        for status in (400, 401, 403, 404, 429):
+            api = Mock()
+            api.lab_order_history_count.side_effect = ApiFailure(
+                "GET /engine-rest/history/variable-instance: "
+                "expected HTTP 200, received HTTP " + str(status)
+            )
+            with self.subTest(status=status), self.assertRaises(ApiFailure):
+                queued.observe_history_count(api, self.order.order_id, {})
+        api = Mock()
+        api.lab_order_history_count.return_value = 2
+        with self.assertRaises(queued.QueuedRecoveryError):
+            queued.observe_history_count(api, self.order.order_id, {})
 
     def test_completed_order_must_be_same_single_record(self):
         complete = replace(

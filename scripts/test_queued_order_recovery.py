@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 import test_env
 import test_runner
 from test_live_kafka_outage import broker_ready, owned, require_owned, service_ready, topic_end
-from tests.system.framework.clients import CamundaApi, ClinicApi
+from tests.system.framework.clients import ApiFailure, CamundaApi, ClinicApi
 from tests.system.framework.database import PostgresInspector
 from tests.system.framework.workflow import WorkflowDriver, wait_until
 
@@ -97,6 +97,45 @@ def failure_observations(manifest, database, treatment_id):
     except (test_env.SandboxError, ValueError, OSError):
         result["service_log_markers"] = "UNAVAILABLE"
     return result
+
+
+def history_api_failure_code(exc):
+    """Classify only sanitized adapter diagnostics, never raw HTTP payloads."""
+    message = str(exc)
+    if not message.startswith("GET /engine-rest/history/variable-instance: "):
+        return "UNEXPECTED_ENDPOINT"
+    if "transport failure:" in message:
+        return "TRANSPORT"
+    for status in (500, 502, 503, 504):
+        if message.endswith("received HTTP " + str(status)):
+            return "HTTP_" + str(status)
+    if "response was not JSON" in message:
+        return "MALFORMED_RESPONSE"
+    for status in (400, 401, 403, 404, 429):
+        if message.endswith("received HTTP " + str(status)):
+            return "HTTP_" + str(status)
+    return "OTHER"
+
+
+def observe_history_count(camunda, order_id, report):
+    """Retry only transient post-restart HTTP/transport failures in wait_until."""
+    try:
+        count = camunda.lab_order_history_count(order_id)
+    except ApiFailure as exc:
+        code = history_api_failure_code(exc)
+        if code not in {"TRANSPORT", "HTTP_500", "HTTP_502", "HTTP_503",
+                        "HTTP_504"}:
+            raise
+        report["transient_history_api_retries"] = (
+            report.get("transient_history_api_retries", 0) + 1
+        )
+        report["last_transient_history_api_error"] = code
+        return None
+    if type(count) is not int or count < 0:
+        raise QueuedRecoveryError("Invalid historic process count")
+    if count > 1:
+        raise QueuedRecoveryError("Duplicate historical laboratory process")
+    return count
 
 def exercise():
     folder = test_runner.REPORTS / ("kafka-queued-" + secrets.token_hex(8))
@@ -179,13 +218,16 @@ def exercise():
 
         phase = "verify_single_bpmn_process"
         wait_until(
-            lambda: camunda.lab_order_history_count(order.order_id),
+            lambda: observe_history_count(camunda, order.order_id, report),
             lambda count: count == 1,
-            label="exactly one lab BPMN process after Kafka outage", timeout=60, interval=2,
+            label="exactly one lab BPMN process after Kafka outage", timeout=90, interval=2,
         )
         # Re-read both stores after the process-history barrier.
-        if camunda.lab_order_history_count(order.order_id) != 1:
-            raise QueuedRecoveryError("Queued order created multiple BPMN processes")
+        wait_until(
+            lambda: observe_history_count(camunda, order.order_id, report),
+            lambda count: count == 1,
+            label="one stable lab BPMN process after Kafka outage", timeout=30, interval=2,
+        )
         completed_once(database.lab_orders(case.treatment_id), order.order_id)
         report["passed_checks"].append("P-052")
         report["status"] = "PASSED"
@@ -193,6 +235,8 @@ def exercise():
             AssertionError, OSError, ValueError, KeyError) as exc:
         report["failure_type"] = type(exc).__name__
         report["failed_phase"] = phase
+        if isinstance(exc, ApiFailure):
+            report["history_api_failure_code"] = history_api_failure_code(exc)
         if phase in ("await_queued_order_completion", "verify_single_bpmn_process"):
             if run_id is not None and "database" in locals() and "case" in locals():
                 report["sanitized_failure_observations"] = failure_observations(
