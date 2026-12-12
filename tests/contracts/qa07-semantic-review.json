@@ -646,10 +646,12 @@
       "legacy_assertion": "printf '%s' \"$history\" | python3 -c 'import json,sys; vals=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in vals)==1, \"Duplicate lab process\"' \"$order_id\"",
       "independent_target": "scripts/test_queued_order_recovery.py",
       "evidence_excerpt": [
-        "if camunda.lab_order_history_count(order.order_id) != 1:"
+        "lambda: observe_history_count(camunda, order.order_id, report),",
+        "if count > 1:",
+        "completed_once(database.lab_orders(case.treatment_id), order.order_id)"
       ],
       "review_level": "REVIEW_PENDING",
-      "source_level_finding": "After recovery, historical lab process count must equal one and one completed order remain.",
+      "source_level_finding": "Recovery check polls real Camunda history for exactly one lab process; temporary HTTP/transport failures are retried within a fixed deadline while duplicate process counts fail immediately.",
       "remaining_gate": "Successful same-commit legacy and independent executions; compare actor/fixture, preconditions, timing, observed outputs and side effects; explicit reviewer sign-off."
     },
     {

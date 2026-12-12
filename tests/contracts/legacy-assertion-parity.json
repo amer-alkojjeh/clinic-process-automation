@@ -525,9 +525,14 @@
       "source": "scripts/verify-queued-order-recovery.sh",
       "needle": "printf '%s' \"$history\" | python3 -c 'import json,sys; vals=json.load(sys.stdin); oid=sys.argv[1]; assert sum(x.get(\"value\")==oid for x in vals)==1, \"Duplicate lab process\"' \"$order_id\"",
       "target": "scripts/test_queued_order_recovery.py",
-      "target_excerpt": "if camunda.lab_order_history_count(order.order_id) != 1:",
+      "target_excerpt": "lambda: observe_history_count(camunda, order.order_id, report),",
       "status": "REVIEW_PENDING",
-      "source_line": 104
+      "source_line": 104,
+      "target_excerpts": [
+        "lambda: observe_history_count(camunda, order.order_id, report),",
+        "if count > 1:",
+        "completed_once(database.lab_orders(case.treatment_id), order.order_id)"
+      ]
     },
     {
       "id": "P-053",
