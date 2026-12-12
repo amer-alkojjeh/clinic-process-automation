@@ -1,86 +1,70 @@
-# Clinic Process Automation
+<h1 align="center">Clinic Process Automation</h1>
 
-A Java and Spring Boot application for coordinating patient appointments, clinic decisions, feedback and simulated laboratory workflows. Camunda BPMN manages the processes, Kafka carries laboratory events, and Docker Compose runs the development environment.
+<p align="center">
+  <a href="https://github.com/amer-alkojjeh/clinic-process-automation/actions/workflows/verify-clinic.yml"><img alt="Development CI" src="https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/clinic-process-automation/verify-clinic.yml?branch=fix%2Fverified-defects-2026-12-07&label=Development%20CI&logo=github"></a>
+</p>
 
-![Java 17](https://img.shields.io/badge/Java-17-red?logo=openjdk&logoColor=white)
-![Spring Boot 3.2.5](https://img.shields.io/badge/Spring_Boot-3.2.5-6DB33F?logo=springboot&logoColor=white)
-![Camunda 7.23](https://img.shields.io/badge/Camunda-7.23-orange)
-![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+<p align="center">
+  <a href="#core-functionality">Functionality</a> &middot;
+  <a href="#system-architecture">Architecture</a> &middot;
+  <a href="#getting-started">Getting started</a> &middot;
+  <a href="#documentation">Documentation</a>
+</p>
 
-## Features
+A Spring Boot application coordinating patient requests, clinic decisions, BPMN workflows and simulated laboratory orders.
+
+## Technology stack
+
+| Area | Technologies |
+| --- | --- |
+| Backend | <img alt="Java 17" src="https://img.shields.io/badge/Java-17-007396?style=plastic&logo=openjdk&logoColor=white"> <img alt="Spring Boot 3.2.5" src="https://img.shields.io/badge/Spring%20Boot-3.2.5-6DB33F?style=plastic&logo=springboot&logoColor=white"> <img alt="Spring Security" src="https://img.shields.io/badge/Spring%20Security-6DB33F?style=plastic&logo=springsecurity&logoColor=white"> <img alt="Spring Data JPA" src="https://img.shields.io/badge/Spring%20Data%20JPA-6DB33F?style=plastic&logo=spring&logoColor=white"> |
+| User interface | <img alt="Thymeleaf" src="https://img.shields.io/badge/Thymeleaf-005F0F?style=plastic&logo=thymeleaf&logoColor=white"> <img alt="Spring MVC" src="https://img.shields.io/badge/Spring%20MVC-6DB33F?style=plastic&logo=spring&logoColor=white"> |
+| Workflow | <img alt="Camunda 7.23" src="https://img.shields.io/badge/Camunda-7.23-FC5D0D?style=plastic&logo=camunda&logoColor=white"> |
+| Data and messaging | <img alt="PostgreSQL 15" src="https://img.shields.io/badge/PostgreSQL-15-4169E1?style=plastic&logo=postgresql&logoColor=white"> <img alt="Flyway" src="https://img.shields.io/badge/Flyway-CC0200?style=plastic&logo=flyway&logoColor=white"> <img alt="Kafka 3.5" src="https://img.shields.io/badge/Apache%20Kafka-3.5-231F20?style=plastic&logo=apachekafka&logoColor=white"> |
+| Testing and tooling | <img alt="Docker Compose" src="https://img.shields.io/badge/Docker%20Compose-2496ED?style=plastic&logo=docker&logoColor=white"> <img alt="Maven" src="https://img.shields.io/badge/Maven-C71A36?style=plastic&logo=apachemaven&logoColor=white"> <img alt="JUnit" src="https://img.shields.io/badge/JUnit-25A162?style=plastic&logo=junit5&logoColor=white"> <img alt="pytest" src="https://img.shields.io/badge/pytest-0A9EDC?style=plastic&logo=pytest&logoColor=white"> <img alt="Playwright" src="https://img.shields.io/badge/Playwright-2EAD33?style=plastic&logo=playwright&logoColor=white"> <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=plastic&logo=githubactions&logoColor=white"> |
+
+## Core functionality
 
 | Area | Capabilities |
 | --- | --- |
-| Patient portal | Registration, sign-in, treatment requests, appointment history, responses to clinic decisions and notifications |
-| Clinic staff portal | Role-based access, treatment review, appointment confirmation, alternative proposals and staff account administration |
-| Workflow automation | Three Camunda processes connecting patient, clinic and laboratory activities through message correlation |
-| Laboratory integration | Persisted orders, scheduled Kafka publishing, duplicate-event handling, dead-letter quarantine and controlled replay |
-| Feedback and checkout | Patient feedback and a persisted draft checkout summary for each treatment |
-| Persistence and security | PostgreSQL, Flyway migrations, patient/staff authorization and database-backed staff audit events |
+| Patient portal | Registration, treatment requests, decisions, notifications and feedback |
+| Clinic staff portal | Role-based access, treatment review, scheduling and account management |
+| Workflow automation | Correlated patient, clinic and simulated laboratory BPMN processes |
+| Laboratory integration | Durable orders, Kafka publishing and consumption, deduplication and guarded dead-letter replay |
+| Checkout | Persisted provisional treatment summaries (not issued invoices) |
 
-## Architecture
+## System architecture
 
 ```text
-Patient browser                       Clinic staff browser
-       \                                     /
-        +-----------------------------------+
-                         |
-                   clinic-client
-               Spring Boot / Thymeleaf
-                         |
-                   Internal REST
-                         |
-                   clinic-server
-                Spring Boot / Camunda
-                    /          \
-                   v            v
-              PostgreSQL       Kafka
-               / Flyway      order-topic
-                                  |
-                           LabOrderListener
-                                  |
-                           lab_process
-                           (Camunda)
+Patient browser --> Patient portal --+
+                                     +--> REST API --> Camunda --> Lab integration
+Staff browser   --> Staff portal ----+
+
+REST API -----------------------------> PostgreSQL
+Camunda ------------------------------> PostgreSQL
+Lab integration <---------------------> PostgreSQL
+Lab integration <---------------------> Kafka
 ```
 
-The development environment contains five Docker Compose services: `clinic-client`, `clinic-server`, PostgreSQL, Kafka and ZooKeeper. Camunda runs inside `clinic-server`. The BPMN definitions are `user_process`, `dental_clinic_process` and `lab_process`.
+Patient and staff portals run in `clinic-client`; the REST API, Camunda and laboratory publisher/listener run in `clinic-server`. See [development architecture](ops/development-architecture.md) for implementation boundaries.
 
-**Technology:** Java 17, Spring Boot 3.2.5, Camunda 7.23, Thymeleaf, PostgreSQL 15, Apache Kafka 3.5, ZooKeeper 3.8, Flyway and Docker Compose. Maven, Python/pytest, Playwright and GitHub Actions provide automated verification.
+## Getting started
 
-For component responsibilities, authentication and event-delivery behavior, see the [development architecture](ops/development-architecture.md).
-
-## Run locally
-
-**Requirements:** Git and Docker Engine/Desktop with Docker Compose.
+For the local development demonstration, install Git and Docker with Compose support.
 
 ```bash
 git clone https://github.com/amer-alkojjeh/clinic-process-automation.git
 cd clinic-process-automation
 cp .env.example .env
+# Set unique development credentials in .env before startup.
+docker compose up --build -d
 ```
 
-Set unique development credentials in `.env`, including PostgreSQL, Camunda, the clinic administrator, the internal API token and the staff assertion secret. Keep this file out of version control and use synthetic patient data.
+Patient portal: <http://localhost/> &middot; Staff portal: <http://localhost/clinic/login>
 
-```bash
-docker compose up --build --detach
-```
-
-| Interface | Address |
-| --- | --- |
-| Patient portal | http://localhost/ |
-| Clinic staff portal | http://localhost/clinic/login |
-
-```bash
-docker compose ps
-docker compose logs -f clinic-client clinic-server
-docker compose down
-```
-
-`docker compose down` preserves database volumes. Before starting with an existing populated database, review the [migration guidance](ops/development-architecture.md).
+Stop with `docker compose down` (database volumes are preserved). Use synthetic patient data; never commit `.env`.
 
 ## Testing
-
-The project includes Maven unit tests, Python-based integration checks, browser tests and Docker Compose recovery scenarios. The local test runner supports non-destructive verification:
 
 ```bash
 python3 scripts/test_runner.py doctor
@@ -88,15 +72,16 @@ python3 scripts/test_runner.py unit --suite all
 python3 scripts/test_runner.py all
 ```
 
-GitHub Actions runs the [repository verification workflow](.github/workflows/verify-clinic.yml). For test isolation, supported commands and recovery-test boundaries, see the [local test runner documentation](ops/testing/local-test-runner.md).
+GitHub Actions runs [repository verification](.github/workflows/verify-clinic.yml). For isolation, browser scenarios and recovery-test boundaries, see the [local test runner](ops/testing/local-test-runner.md). CI success does not establish clinical-production readiness.
 
 ## Documentation
 
-- [Development architecture](ops/development-architecture.md) — components, security, persistence and laboratory event handling.
-- [Testing and acceptance](ops/testing/qa07-semantic-review.md) — assertion-level verification evidence; see also the [test framework design](ops/testing/test-framework-architecture.md).
-- [Laboratory operations](ops/lab-monitoring-runbook.md) — read-only diagnostics, replay precautions and alert handling.
-- [Integration readiness](ops/integration-readiness.md) — review, acceptance and merge criteria.
+| Engineering | Verification and operations |
+| --- | --- |
+| [Development architecture](ops/development-architecture.md) | [Local test runner](ops/testing/local-test-runner.md) |
+| [Test framework design](ops/testing/test-framework-architecture.md) | [QA-07 semantic review](ops/testing/qa07-semantic-review.md) |
+| [Integration readiness](ops/integration-readiness.md) | [Laboratory monitoring](ops/lab-monitoring-runbook.md) |
 
 ## Scope
 
-This repository provides a local development implementation. It does not contain deployable AWS, Kubernetes or Jenkins infrastructure. Laboratory workflows simulate completion rather than physical fulfilment; checkout records are drafts rather than issued invoices. Production clinical use, payment processing and external provider integrations require additional implementation and operational controls.
+This repository is a development demonstration, not a deployed clinical-production system. Laboratory completion is simulated, checkout records are drafts, and real laboratory provider, payment and production infrastructure integrations remain outside its implemented scope.
