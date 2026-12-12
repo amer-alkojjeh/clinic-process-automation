@@ -209,7 +209,9 @@ The direct `ProcessService.cancelAppointment` and `completeAppointment` operatio
 
 ### Laboratory Kafka failure policy
 
-The order producer explicitly requires all broker acknowledgements and enables Kafka producer idempotence. Previously committed `QUEUED` orders are retried by the scheduled publisher after failed sends; an interrupted publisher retains its thread interrupt status and leaves the durable order pending. This does not eliminate duplicates across producer restarts, so the existing persisted order ID and consumer state checks remain mandatory.
+The order producer explicitly requires all broker acknowledgements and enables Kafka producer idempotence. For a new laboratory consumer group with no committed Kafka offset, the consumer starts at the **earliest retained offset** so that an order published during a cold-start or broker restart is not silently skipped. Existing committed offsets remain authoritative. Durable order IDs and idempotent workflow checks remain necessary because replay can occur.
+
+Previously committed `QUEUED` orders are retried by the scheduled publisher after failed sends; an interrupted publisher retains its thread interrupt status and leaves the durable order pending. This does not eliminate duplicates across producer restarts, so the existing persisted order ID and consumer state checks remain mandatory.
 
 The laboratory consumer now uses a bounded error policy: three retries at one-second intervals for retryable failures, then sends the original record to `order-topic.DLT`. Invalid payloads and other `IllegalArgumentException` failures bypass retries and go directly to that topic. Provision `order-topic.DLT` with at least as many partitions as `order-topic` and monitor it operationally. Dead-letter records require manual inspection and an explicitly controlled replay procedure; automatic reconciliation and production monitoring are not implemented. The CI Docker scenario provisions the topic and verifies that a malformed event is quarantined.
 

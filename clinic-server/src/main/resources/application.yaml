@@ -16,6 +16,10 @@ spring:
     clean-disabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS_LOCAL:localhost:9092}
+    consumer:
+      # A new lab consumer group must recover retained outbox events after a cold start.
+      # Existing committed group offsets remain authoritative; duplicates are deduplicated.
+      auto-offset-reset: earliest
     producer:
         key-serializer: org.apache.kafka.common.serialization.StringSerializer
         value-serializer: org.apache.kafka.common.serialization.StringSerializer
