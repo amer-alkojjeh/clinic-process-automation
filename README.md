@@ -36,7 +36,9 @@ A Spring Boot application coordinating patient requests, clinic decisions, BPMN 
 ## System architecture
 
 <picture>
-  <img src="docs/assets/clinic-process-architecture.png" alt="Clinic Process Automation system architecture" width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/clinic-process-architecture-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/clinic-process-architecture-light.png">
+  <img src="docs/assets/clinic-process-architecture-light.png" alt="Clinic Process Automation system architecture" width="700">
 </picture>
 
 ## Getting started
