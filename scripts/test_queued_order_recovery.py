@@ -117,6 +117,56 @@ def history_api_failure_code(exc):
     return "OTHER"
 
 
+def transport_exception_category(exc):
+    """Report only an adapter's exception-class name, never its raw contents."""
+    message = str(exc)
+    if "transport failure: " not in message:
+        return "NON_TRANSPORT"
+    kind = message.rsplit("transport failure: ", 1)[-1]
+    if kind in {"URLError", "TimeoutError", "ConnectionRefusedError",
+                "ConnectionResetError", "RemoteDisconnected", "BrokenPipeError"}:
+        return kind
+    return "OTHER"
+
+
+def history_backend_observations(manifest, camunda):
+    """Distinguish a stopped owned backend from a failed history endpoint.
+
+    These are diagnostic probes, not substitutes for the P-052 assertion.
+    Never serialize the raw Docker inspect response or any HTTP body.
+    """
+    result = {}
+    try:
+        require_owned(manifest)
+        raw = test_env.docker(
+            "inspect", "--format", "{{json .State}}",
+            manifest["project"] + "-clinic-server")
+        state = json.loads(raw)
+        if not isinstance(state, dict):
+            raise ValueError("Invalid container state")
+        code = state.get("ExitCode")
+        result["server_container"] = {
+            "running": state.get("Running") is True,
+            "oom_killed": state.get("OOMKilled") is True,
+            "exit_code": code if type(code) is int else "UNKNOWN",
+        }
+    except (test_env.SandboxError, ValueError, OSError, KeyError, TypeError):
+        result["server_container"] = "UNAVAILABLE"
+
+    try:
+        definitions = camunda.query("/process-definition", key="lab_process")
+        result["camunda_definition_api"] = (
+            "AVAILABLE" if isinstance(definitions, list)
+            and any(isinstance(item, dict) and item.get("key") == "lab_process"
+                    for item in definitions)
+            else "UNEXPECTED_RESPONSE"
+        )
+    except ApiFailure as exc:
+        result["camunda_definition_api"] = "UNAVAILABLE"
+        result["camunda_definition_failure_kind"] = transport_exception_category(exc)
+    return result
+
+
 def observe_history_count(camunda, order_id, report):
     """Retry only transient post-restart HTTP/transport failures in wait_until."""
     try:
@@ -130,6 +180,8 @@ def observe_history_count(camunda, order_id, report):
             report.get("transient_history_api_retries", 0) + 1
         )
         report["last_transient_history_api_error"] = code
+        if code == "TRANSPORT":
+            report["last_history_transport_exception"] = transport_exception_category(exc)
         return None
     if type(count) is not int or count < 0:
         raise QueuedRecoveryError("Invalid historic process count")
@@ -241,6 +293,9 @@ def exercise():
             if run_id is not None and "database" in locals() and "case" in locals():
                 report["sanitized_failure_observations"] = failure_observations(
                     manifest, database, case.treatment_id)
+                if "camunda" in locals():
+                    report["sanitized_failure_observations"].update(
+                        history_backend_observations(manifest, camunda))
         report["failure_category"] = (
             "DEPENDENCY_RATE_LIMIT" if "HTTP 429" in str(exc) else "OTHER"
         )

@@ -89,6 +89,56 @@ class QueuedRecoveryContracts(unittest.TestCase):
                     queued.observe_history_count(api, self.order.order_id, report), 1
                 )
 
+    def test_transport_diagnostics_disclose_only_known_error_classes(self):
+        for suffix, expected in (
+            ("URLError", "URLError"),
+            ("TimeoutError", "TimeoutError"),
+            ("PermissionError SECRET", "OTHER"),
+        ):
+            with self.subTest(suffix=suffix):
+                exc = ApiFailure(
+                    "GET /engine-rest/history/variable-instance: "
+                    "transport failure: " + suffix)
+                self.assertEqual(queued.transport_exception_category(exc), expected)
+
+    def test_history_backend_probes_are_read_only_and_sanitized(self):
+        from unittest.mock import patch
+        import json
+        manifest = {"project": "clinic-test-owned"}
+        backend = Mock()
+        backend.query.side_effect = ApiFailure(
+            "GET /engine-rest/process-definition: transport failure: URLError")
+        raw = json.dumps({
+            "Running": False, "OOMKilled": True, "ExitCode": 137,
+            "SensitiveRawState": "SHOULD_NOT_APPEAR"})
+        with patch.object(queued, "require_owned") as authorized:
+            with patch.object(queued.test_env, "docker", return_value=raw) as docker:
+                result = queued.history_backend_observations(manifest, backend)
+        authorized.assert_called_once_with(manifest)
+        docker.assert_called_once_with(
+            "inspect", "--format", "{{json .State}}",
+            "clinic-test-owned-clinic-server")
+        backend.query.assert_called_once_with(
+            "/process-definition", key="lab_process")
+        self.assertEqual(result["server_container"], {
+            "running": False, "oom_killed": True, "exit_code": 137})
+        self.assertEqual(result["camunda_definition_api"], "UNAVAILABLE")
+        self.assertEqual(result["camunda_definition_failure_kind"], "URLError")
+        self.assertNotIn("SHOULD_NOT_APPEAR", str(result))
+
+    def test_history_probe_reports_healthy_camunda_separately(self):
+        from unittest.mock import patch
+        import json
+        api = Mock()
+        api.query.return_value = [{"key": "lab_process"}]
+        with patch.object(queued, "require_owned"):
+            with patch.object(queued.test_env, "docker", return_value=json.dumps(
+                    {"Running": True, "OOMKilled": False, "ExitCode": 0})):
+                status = queued.history_backend_observations(
+                    {"project": "clinic-test-owned"}, api)
+        self.assertEqual(status["camunda_definition_api"], "AVAILABLE")
+        self.assertTrue(status["server_container"]["running"])
+
     def test_history_refuses_auth_and_query_errors(self):
         for status in (400, 401, 403, 404, 429):
             api = Mock()
