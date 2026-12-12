@@ -35,18 +35,9 @@ A Spring Boot application coordinating patient requests, clinic decisions, BPMN 
 
 ## System architecture
 
-```text
-Patient browser --> Patient portal --+
-                                     +--> REST API --> Camunda --> Lab integration
-Staff browser   --> Staff portal ----+
-
-REST API -----------------------------> PostgreSQL
-Camunda ------------------------------> PostgreSQL
-Lab integration <---------------------> PostgreSQL
-Lab integration <---------------------> Kafka
-```
-
-Patient and staff portals run in `clinic-client`; the REST API, Camunda and laboratory publisher/listener run in `clinic-server`. See [development architecture](ops/development-architecture.md) for implementation boundaries.
+<picture>
+  <img src="docs/assets/clinic-process-architecture.png" alt="Clinic Process Automation system architecture" width="700">
+</picture>
 
 ## Getting started
 
