@@ -18,6 +18,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   # Reject bad contracts and invalid Compose overlays before any Maven download.
@@ -664,28 +665,33 @@ jobs:
     uses: ./.github/workflows/qa07-flyway-rehearsal.yml
     permissions:
       contents: read
+      actions: read
 
   qa07-live-kafka:
     needs: qa07-flyway
     uses: ./.github/workflows/qa07-live-kafka.yml
     permissions:
       contents: read
+      actions: read
 
   qa07-broker-restart:
     needs: qa07-live-kafka
     uses: ./.github/workflows/qa07-kafka-broker-restart.yml
     permissions:
       contents: read
+      actions: read
 
   qa07-queued-order:
     needs: qa07-broker-restart
     uses: ./.github/workflows/qa07-queued-order-recovery.yml
     permissions:
       contents: read
+      actions: read
 
   qa07-crash-window:
     needs: qa07-queued-order
     uses: ./.github/workflows/qa07-kafka-crash-window.yml
     permissions:
       contents: read
+      actions: read
 

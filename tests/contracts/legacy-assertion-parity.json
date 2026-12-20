@@ -910,7 +910,7 @@
   "ci_sources": [
     {
       "path": ".github/workflows/verify-clinic.yml",
-      "ci_semantic_sha256": "057fdbac7c3486109654958a1f4bb78e7de0764760b307c31af77c8871592480"
+      "ci_semantic_sha256": "812d74566fe79fea94b2c15f416531e8e72f4e713567a08f6343bf24a323966b"
     },
     {
       "path": ".github/workflows/qa07-flyway-rehearsal.yml",
