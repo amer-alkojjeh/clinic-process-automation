@@ -92,7 +92,12 @@ def assert_workflow(text):
         if (f"needs: {dependency}" not in jobs[job]
                 or f"uses: ./.github/workflows/{filename}" not in jobs[job]):
             raise ArtifactFlowError("QA-07 stage dependency was changed: " + job)
-    if "      - fix/verified-defects-2026-12-07" in text:
+    # The defect-fix branch may be a PR target for isolated review; only
+    # pushing to it as well would create a duplicate verification run.
+    event_header = text.split("\njobs:\n", 1)[0]
+    push = re.search(r"(?ms)^  push:\n(.*?)(?=^  [a-z_]+:|\\Z)", event_header)
+    if push and re.search(r"(?m)^      - fix/verified-defects-2026-12-07\\s*$",
+                          push.group(1)):
         raise ArtifactFlowError("Duplicate push and PR verification enabled")
     for name in ("server", "client"):
         dockerfile = (ROOT / f"clinic-{name}/Dockerfile.ci").read_text()
@@ -135,6 +140,17 @@ def assert_recovery_source(filename, source):
 class ArtifactFlowContracts(unittest.TestCase):
     def test_primary_workflow_builds_once_and_reuses_exact_images(self):
         self.assertEqual(len(assert_workflow(WORKFLOW.read_text())), 14)
+
+    def test_review_pr_target_is_allowed_but_duplicate_push_is_rejected(self):
+        source = WORKFLOW.read_text()
+        self.assertIn("  pull_request:\n    branches:\n      - main\n      - fix/verified-defects-2026-12-07", source)
+        self.assertEqual(len(assert_workflow(source)), 14)
+        push_header = "  push:\n    branches:\n      - main\n"
+        self.assertIn(push_header, source)
+        unsafe = source.replace(push_header,
+                                push_header + "      - fix/verified-defects-2026-12-07\n", 1)
+        with self.assertRaisesRegex(ArtifactFlowError, "Duplicate push"):
+            assert_workflow(unsafe)
 
     def test_preflight_cannot_be_bypassed_before_maven_downloads(self):
         source = WORKFLOW.read_text()
