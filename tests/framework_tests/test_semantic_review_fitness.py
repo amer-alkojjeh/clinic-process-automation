@@ -51,18 +51,35 @@ class SemanticReviewFitness(unittest.TestCase):
         self.assertEqual(len(self.review["known_crosscutting_gaps"]), 6)
 
     def test_auxiliary_ci_gates_fail_closed_for_non_successful_dependencies(self):
-        for path in (
-            ".github/workflows/qa07-flyway-rehearsal.yml",
-            ".github/workflows/qa07-live-kafka.yml",
-            ".github/workflows/qa07-kafka-broker-restart.yml",
-            ".github/workflows/qa07-queued-order-recovery.yml",
-            ".github/workflows/qa07-kafka-crash-window.yml",
-        ):
-            with self.subTest(path=path):
-                workflow = (ROOT / path).read_text(encoding="utf-8")
-                self.assertIn('if [ "$state" = "completed:success" ]; then',
-                              workflow)
-                self.assertIn('completed:*)', workflow)
+        # The prior cross-workflow gh-api polling was fragile: jobs can race,
+        # be cancelled or see unrelated runs. A same-run needs graph is the
+        # authoritative dependency and cannot pass after upstream failure.
+        parent = (ROOT / ".github/workflows/verify-clinic.yml").read_text(
+            encoding="utf-8")
+        chain = (
+            ("qa07-flyway", "qa07-flyway-rehearsal.yml",
+             "[repeatability, build-runtime-images]"),
+            ("qa07-live-kafka", "qa07-live-kafka.yml", "qa07-flyway"),
+            ("qa07-broker-restart", "qa07-kafka-broker-restart.yml",
+             "qa07-live-kafka"),
+            ("qa07-queued-order", "qa07-queued-order-recovery.yml",
+             "qa07-broker-restart"),
+            ("qa07-crash-window", "qa07-kafka-crash-window.yml",
+             "qa07-queued-order"),
+        )
+        for name, file, required in chain:
+            with self.subTest(path=file):
+                workflow = (ROOT / ".github/workflows" / file).read_text(
+                    encoding="utf-8")
+                self.assertIn("on:\n  workflow_call:", workflow)
+                self.assertNotIn("gh api", workflow)
+                self.assertNotIn("  push:", workflow)
+                self.assertIn("CLINIC_REQUIRE_PREBUILT:", workflow)
+                self.assertIn("sha256sum --check images.tar.gz.sha256", workflow)
+                self.assertIn("docker load --input", workflow)
+                section = parent.split("\n  " + name + ":\n", 1)[1]
+                self.assertIn("    needs: " + required, section)
+                self.assertIn("    uses: ./.github/workflows/" + file, section)
 
 if __name__ == "__main__":
     unittest.main()

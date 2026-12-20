@@ -23,7 +23,14 @@ LEGACY_PATHS = {
     "scripts/verify-populated-schema-baseline.sh",
     "scripts/verify-queued-order-recovery.sh",
 }
-CI_PATHS = {".github/workflows/verify-clinic.yml"}
+CI_PATHS = {
+    ".github/workflows/verify-clinic.yml",
+    ".github/workflows/qa07-flyway-rehearsal.yml",
+    ".github/workflows/qa07-live-kafka.yml",
+    ".github/workflows/qa07-kafka-broker-restart.yml",
+    ".github/workflows/qa07-queued-order-recovery.yml",
+    ".github/workflows/qa07-kafka-crash-window.yml",
+}
 PROTECTED_PATHS = LEGACY_PATHS | CI_PATHS
 STATUS = {"REVIEW_PENDING", "RELATED_ONLY", "LEGACY_ONLY"}
 SAFE_TARGET = re.compile(r"(?:tests/(?:system|browser)/scenarios/test_[a-z0-9_]+|scripts/test_[a-z0-9_]+)\.py\Z")
@@ -37,6 +44,43 @@ def git_blob_id(data):
     """Match the GitHub blob SHA on the LF-normalized source checkout."""
     data = data.replace(b"\r\n", b"\n")
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\x00" + data).hexdigest()
+
+
+def ci_semantic_digest(text):
+    """Fingerprint active workflow text, not comments, blank lines or line offsets.
+
+    Preserve YAML indentation and every non-comment token. Changes to job
+    structure, executable commands, permissions or guards require explicit
+    parity review; reflowing comments does not.
+    """
+    normalized = "\n".join(
+        line.rstrip() for line in text.replace("\r\n", "\n").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    )
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def ci_step_blocks(text):
+    """Find fixed-layout named GitHub Actions steps; never evaluate YAML or expressions."""
+    start = re.compile(r"(?m)^      - name: ([^\n]+)$")
+    job = re.compile(r"(?m)^  [a-z][a-z0-9_-]*:\s*$")
+    matches = list(start.finditer(text))
+    jobs = list(job.finditer(text))
+    steps = {}
+    for i, match in enumerate(matches):
+        name = match.group(1).strip()
+        if not name:
+            raise ParityError("Unnamed CI step")
+        boundary = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        job_boundaries = [j.start() for j in jobs
+                          if match.end() <= j.start() < boundary]
+        if job_boundaries:
+            boundary = min(job_boundaries)
+        steps.setdefault(name, []).append("\n".join(
+            line for line in text[match.start():boundary].splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ))
+    return steps
 
 
 def inspect(root=ROOT, contract=CONTRACT):
@@ -57,18 +101,30 @@ def inspect(root=ROOT, contract=CONTRACT):
             or len(ci_sources) != len(CI_PATHS)):
         raise ParityError("The CI verification workflow must remain protected")
     source_text = {}
+    ci_steps = {}
     candidate_lines = {}
     for entry in sources + ci_sources:
-        name, expected = entry["path"], entry.get("git_blob_sha")
-        if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{40}", expected):
-            raise ParityError("Invalid source baseline")
+        name = entry["path"]
         try:
             raw = (root / name).read_bytes()
             text = raw.decode("utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ParityError("Legacy source missing or not UTF-8: " + name) from exc
-        if git_blob_id(raw) != expected:
-            raise ParityError("Legacy source changed without parity review: " + name)
+        if name in CI_PATHS:
+            expected = entry.get("ci_semantic_sha256")
+            if (not isinstance(expected, str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", expected)
+                    or "git_blob_sha" in entry):
+                raise ParityError("Invalid CI structural baseline")
+            if ci_semantic_digest(text) != expected:
+                raise ParityError("CI workflow changed without structural review: " + name)
+            ci_steps[name] = ci_step_blocks(text)
+        else:
+            expected = entry.get("git_blob_sha")
+            if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{40}", expected):
+                raise ParityError("Invalid source baseline")
+            if git_blob_id(raw) != expected:
+                raise ParityError("Legacy source changed without parity review: " + name)
         source_text[name] = text
         # A lower-bound heuristic, not a complete Bash parser or coverage ratio.
         candidate_lines[name] = sum(
@@ -87,16 +143,28 @@ def inspect(root=ROOT, contract=CONTRACT):
                 or not isinstance(needle, str) or not needle.strip() or status not in STATUS):
             raise ParityError("Invalid or duplicate assertion anchor")
         ids.add(identifier)
-        line_number = entry.get("source_line")
-        if line_number is None:
-            if source_text[source].count(needle) != 1:
-                raise ParityError("Legacy assertion anchor is missing or ambiguous: " + identifier)
+        if source in CI_PATHS:
+            step_name = entry.get("ci_step")
+            if (not isinstance(step_name, str) or not step_name
+                    or "source_line" in entry
+                    or len(ci_steps[source].get(step_name, [])) != 1):
+                raise ParityError("Missing or invalid reviewed CI step: " + identifier)
+            if sum(needle in line for line in
+                   ci_steps[source][step_name][0].splitlines()) != 1:
+                raise ParityError("CI step assertion missing or ambiguous: " + identifier)
         else:
-            lines = source_text[source].splitlines()
-            if (type(line_number) is not int or line_number < 1
-                    or line_number > len(lines)
-                    or needle not in lines[line_number - 1].strip()):
-                raise ParityError("Reviewed source line no longer matches: " + identifier)
+            if "ci_step" in entry:
+                raise ParityError("Invalid legacy assertion identity: " + identifier)
+            line_number = entry.get("source_line")
+            if line_number is None:
+                if source_text[source].count(needle) != 1:
+                    raise ParityError("Legacy assertion anchor is missing or ambiguous: " + identifier)
+            else:
+                lines = source_text[source].splitlines()
+                if (type(line_number) is not int or line_number < 1
+                        or line_number > len(lines)
+                        or needle not in lines[line_number - 1].strip()):
+                    raise ParityError("Reviewed source line no longer matches: " + identifier)
         target, excerpt = entry.get("target"), entry.get("target_excerpt")
         evidence = entry.get("target_excerpts")
         if evidence is None:

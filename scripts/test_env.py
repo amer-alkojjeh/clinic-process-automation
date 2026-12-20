@@ -19,12 +19,14 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / ".clinic-test-runs"
 COMPOSE = ROOT / "docker-compose.yml"
 OVERRIDE = ROOT / "tests" / "infra" / "compose.test.yml"
+PREBUILT_OVERRIDE = ROOT / "tests" / "infra" / "compose.prebuilt.yml"
 EXPECTED = {"postgres", "clinic-server", "clinic-client", "zookeeper", "kafka"}
 LABEL_OWNER = "org.clinic.test.owner"
 LABEL_RUN = "org.clinic.test.run"
 KEYS = ("POSTGRES_PASSWORD", "CAMUNDA_PASSWORD", "CLINIC_STAFF_PASSWORD",
         "CLINIC_INTERNAL_TOKEN", "CLINIC_STAFF_ASSERTION_SECRET")
 RUN_RE = re.compile(r"[a-f0-9]{12}\Z")
+IMAGE_TAG_RE = re.compile(r"[a-f0-9]{40}\Z")
 PREFIX = "clinic-test-"
 
 
@@ -93,6 +95,18 @@ def save(manifest):
     temp.replace(target)
 
 
+def assert_required_prebuilt(manifest):
+    """The CI prebuilt requirement cannot be bypassed with an older run ID."""
+    if os.environ.get("CLINIC_REQUIRE_PREBUILT") != "1":
+        return
+    tag = os.environ.get("CLINIC_CI_IMAGE_TAG")
+    if (not isinstance(tag, str) or not IMAGE_TAG_RE.fullmatch(tag)
+            or manifest.get("prebuilt_tag") != tag
+            or (os.environ.get("GITHUB_ACTIONS") == "true"
+                and tag != os.environ.get("GITHUB_SHA"))):
+        raise SandboxError("Required CI prebuilt image identity mismatch")
+
+
 def load(run_id):
     folder = run_dir(run_id)
     try:
@@ -105,6 +119,10 @@ def load(run_id):
         raise SandboxError("Run manifest identity mismatch")
     if not (folder / "test.env").is_file() or (folder / "test.env").is_symlink():
         raise SandboxError("Missing or unsafe generated test environment")
+    tag = manifest.get("prebuilt_tag")
+    if tag is not None and (not isinstance(tag, str) or not IMAGE_TAG_RE.fullmatch(tag)):
+        raise SandboxError("Invalid prebuilt image identity")
+    assert_required_prebuilt(manifest)
     return manifest
 
 
@@ -114,7 +132,7 @@ def environ(manifest):
     # Shell variables must never override the generated isolated configuration.
     for key in ("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES",
                 "COMPOSE_ENV_FILES", "CLINIC_TEST_ENV_FILE", "CLINIC_TEST_OWNER",
-                "CLINIC_TEST_RUN_ID"):
+                "CLINIC_TEST_RUN_ID", "CLINIC_CI_IMAGE_TAG"):
         env.pop(key, None)
     for line in env_file.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#") and "=" in line:
@@ -122,12 +140,17 @@ def environ(manifest):
     env.update({"CLINIC_TEST_ENV_FILE": str(env_file.resolve()),
                 "CLINIC_TEST_OWNER": manifest["owner"],
                 "CLINIC_TEST_RUN_ID": manifest["run_id"]})
+    if manifest.get("prebuilt_tag"):
+        env["CLINIC_CI_IMAGE_TAG"] = manifest["prebuilt_tag"]
     return env
 
 
 def compose(manifest, *args):
     env = environ(manifest)
-    return command(["docker", "compose", "-f", str(COMPOSE), "-f", str(OVERRIDE),
+    files = ["-f", str(COMPOSE), "-f", str(OVERRIDE)]
+    if manifest.get("prebuilt_tag"):
+        files.extend(("-f", str(PREBUILT_OVERRIDE)))
+    return command(["docker", "compose", *files,
                     "--env-file", str((run_dir(manifest["run_id"]) / "test.env").resolve()),
                     "--project-name", manifest["project"], *args], env=env)
 
@@ -157,6 +180,14 @@ def check_config(manifest):
                 raise SandboxError(f"Unsafe test port mapping: {service}")
         elif ports:
             raise SandboxError(f"Unexpected external test ports: {service}")
+    if manifest.get("prebuilt_tag"):
+        tag = manifest["prebuilt_tag"]
+        for service in ("clinic-server", "clinic-client"):
+            settings = config["services"][service]
+            if (settings.get("image") != f"clinic-ci-{'server' if service == 'clinic-server' else 'client'}:{tag}"
+                    or settings.get("build")
+                    or settings.get("pull_policy") != "never"):
+                raise SandboxError("Prebuilt image config was replaced or permits rebuild/pull")
     for kind, allowed in (("volumes", {"postgres_data"}), ("networks", {"clinic-network"})):
         if set(config.get(kind, {})) != allowed:
             raise SandboxError(f"Unexpected Compose {kind}")
@@ -232,6 +263,14 @@ def generated_environment(path):
 
 
 def create():
+    prebuilt_tag = os.environ.get("CLINIC_CI_IMAGE_TAG")
+    if os.environ.get("CLINIC_REQUIRE_PREBUILT") == "1" and not prebuilt_tag:
+        raise SandboxError("Required CI prebuilt image identity is missing")
+    if prebuilt_tag is not None:
+        if (not IMAGE_TAG_RE.fullmatch(prebuilt_tag)
+                or (os.environ.get("GITHUB_ACTIONS") == "true"
+                    and prebuilt_tag != os.environ.get("GITHUB_SHA"))):
+            raise SandboxError("Invalid CI prebuilt image identity")
     context, daemon = prerequisites()
     RUNS.mkdir(mode=0o700, exist_ok=True)
     for _ in range(10):
@@ -249,6 +288,8 @@ def create():
                 "owner": secrets.token_hex(16), "context": context,
                 "daemon": daemon, "status": "created",
                 "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    if prebuilt_tag:
+        manifest["prebuilt_tag"] = prebuilt_tag
     save(manifest)
     try:
         check_config(manifest)
@@ -261,15 +302,34 @@ def create():
     print(run_id)
 
 
+def verify_prebuilt_images(manifest):
+    tag = manifest.get("prebuilt_tag")
+    if not tag:
+        return
+    if not IMAGE_TAG_RE.fullmatch(tag):
+        raise SandboxError("Invalid prebuilt image identity")
+    for name in ("server", "client"):
+        image = f"clinic-ci-{name}:{tag}"
+        commit = docker("image", "inspect", "--format",
+                        '{{ index .Config.Labels "org.clinic.build.commit" }}', image)
+        if commit != tag:
+            raise SandboxError("Missing or unverified prebuilt image; refusing network or rebuild")
+
+
 def start(manifest):
+    assert_required_prebuilt(manifest)
     check_context(manifest)
     check_config(manifest)
     if manifest["status"] != "created" or any(docker_objects(manifest).values()):
         raise SandboxError("Run already started or test resources exist")
+    verify_prebuilt_images(manifest)
     manifest["status"] = "starting"
     save(manifest)
     try:
-        compose(manifest, "up", "--build", "--detach")
+        if manifest.get("prebuilt_tag"):
+            compose(manifest, "up", "--no-build", "--detach")
+        else:
+            compose(manifest, "up", "--build", "--detach")
         verify_objects(manifest, present=True)
     except SandboxError as exc:
         # SandboxError diagnostics are already fixed/sanitized by the adapters.

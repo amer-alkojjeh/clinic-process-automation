@@ -1,0 +1,6 @@
+# CI builds a verified JAR once in server-tests. Never run Maven in runtime builds.
+FROM eclipse-temurin:17-jre-jammy@sha256:5a08413e590b6e5a47435cd77447bd965c76317a627dcc9b8239a43db5bde096
+WORKDIR /server
+COPY target/clinic-process-automation-0.0.1-SNAPSHOT.jar /server/app.jar
+ENTRYPOINT ["java", "-jar", "/server/app.jar"]
+EXPOSE 8080

@@ -37,8 +37,8 @@ class LegacyParityContracts(unittest.TestCase):
         result = self.verify()
         self.assertEqual(result["legacy_sources_preserved"], 7)
         self.assertEqual(result["anchored_assertions_reviewed"], 81)
-        self.assertEqual(len(result["protected_source_files"]), 8)
-        self.assertEqual(result["protected_ci_workflows"], 1)
+        self.assertEqual(len(result["protected_source_files"]), 13)
+        self.assertEqual(result["protected_ci_workflows"], 6)
         self.assertEqual(result["anchor_status_counts"]["LEGACY_ONLY"], 0)
         self.assertEqual(result["anchor_status_counts"]["REVIEW_PENDING"], 62)
         self.assertEqual(result["anchor_status_counts"]["RELATED_ONLY"], 19)
@@ -51,13 +51,47 @@ class LegacyParityContracts(unittest.TestCase):
         with self.assertRaisesRegex(parity.ParityError, "changed without parity review"):
             self.verify()
 
+    def test_comment_or_blank_line_changes_do_not_invalidate_ci_contract(self):
+        workflow = self.root / ".github/workflows/verify-clinic.yml"
+        workflow.write_text("# CI notes only\n\n" + workflow.read_text())
+        self.assertEqual(self.verify()["anchored_assertions_reviewed"], 81)
+
     def test_changed_ci_workflow_fails_closed(self):
         workflow = self.root / ".github/workflows/verify-clinic.yml"
-        workflow.write_text(workflow.read_text() + "\\n# unreviewed workflow change\\n")
-        with self.assertRaisesRegex(parity.ParityError, "changed without parity review"):
+        text = workflow.read_text()
+        assert "docker build --file clinic-server/Dockerfile.ci" in text
+        workflow.write_text(text.replace(
+            "docker build --file clinic-server/Dockerfile.ci",
+            "docker build --file clinic-server/Dockerfile.ci --no-cache", 1))
+        with self.assertRaisesRegex(parity.ParityError, "without structural review"):
             self.verify()
 
-    def test_duplicate_ci_assertion_text_is_allowed_when_line_is_pinned(self):
+    def test_missing_ci_step_fails_even_if_digest_is_rebaselined(self):
+        workflow = self.root / ".github/workflows/verify-clinic.yml"
+        text = workflow.read_text()
+        assert "name: Verify PostgreSQL" in text
+        revised = text.replace("name: Verify PostgreSQL", "name: Disabled PostgreSQL", 1)
+        workflow.write_text(revised)
+        ledger = json.loads(self.contract.read_text())
+        ledger["ci_sources"][0]["ci_semantic_sha256"] = parity.ci_semantic_digest(revised)
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "reviewed CI step"):
+            self.verify()
+
+    def test_missing_assertion_in_ci_step_fails_even_if_digest_is_rebaselined(self):
+        workflow = self.root / ".github/workflows/verify-clinic.yml"
+        source = workflow.read_text()
+        needle = 'assert data["status"] == "ok", data'
+        assert needle in source
+        revised = source.replace(needle, 'print(data["status"])', 1)
+        workflow.write_text(revised)
+        ledger = json.loads(self.contract.read_text())
+        ledger["ci_sources"][0]["ci_semantic_sha256"] = parity.ci_semantic_digest(revised)
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "CI step assertion"):
+            self.verify()
+
+    def test_duplicate_ci_assertion_text_is_scoped_to_named_steps(self):
         ledger = json.loads(self.contract.read_text())
         duplicate = next(item for item in ledger["entries"]
                          if item["id"] == "P-073")
@@ -73,12 +107,20 @@ class LegacyParityContracts(unittest.TestCase):
         with self.assertRaises(parity.ParityError):
             self.verify()
 
-    def test_changed_reviewed_line_number_is_blocked(self):
+    def test_changed_reviewed_legacy_line_number_is_blocked(self):
         ledger = json.loads(self.contract.read_text())
         anchored = next(entry for entry in ledger["entries"] if "source_line" in entry)
         anchored["source_line"] += 1
         self.contract.write_text(json.dumps(ledger))
         with self.assertRaisesRegex(parity.ParityError, "source line"):
+            self.verify()
+
+    def test_changed_reviewed_ci_step_is_blocked(self):
+        ledger = json.loads(self.contract.read_text())
+        anchored = next(entry for entry in ledger["entries"] if "ci_step" in entry)
+        anchored["ci_step"] = "Unrelated step"
+        self.contract.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(parity.ParityError, "reviewed CI step"):
             self.verify()
 
     def test_missing_candidate_test_evidence_is_blocking(self):

@@ -19,6 +19,11 @@ spec.loader.exec_module(sandbox)
 
 class SandboxSafetyTests(unittest.TestCase):
     def setUp(self):
+        # Mocked unit fixtures must not inherit CI's production-image requirement.
+        # Tests of that requirement opt in explicitly using patch.dict.
+        ci = patch.dict(os.environ, {"CLINIC_REQUIRE_PREBUILT": "0"})
+        ci.start()
+        self.addCleanup(ci.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.runs = Path(self.temp.name) / "runs"
@@ -180,6 +185,120 @@ class SandboxSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(sandbox.SandboxError, "already started or test resources exist"):
                 sandbox.start(self.manifest)
             command.assert_not_called()
+
+
+    def test_ci_requires_verified_prebuilt_identity_before_docker(self):
+        with patch.dict(os.environ, {"CLINIC_REQUIRE_PREBUILT": "1"}, clear=True):
+            with patch.object(sandbox, "prerequisites") as prereq:
+                with self.assertRaisesRegex(sandbox.SandboxError, "prebuilt image identity"):
+                    sandbox.create()
+                prereq.assert_not_called()
+        with patch.dict(os.environ, {
+            "CLINIC_REQUIRE_PREBUILT": "1",
+            "CLINIC_CI_IMAGE_TAG": "not-a-commit",
+        }, clear=True):
+            with patch.object(sandbox, "prerequisites") as prereq:
+                with self.assertRaisesRegex(sandbox.SandboxError, "prebuilt image identity"):
+                    sandbox.create()
+                prereq.assert_not_called()
+        with patch.dict(os.environ, {
+            "CLINIC_REQUIRE_PREBUILT": "1",
+            "CLINIC_CI_IMAGE_TAG": "a" * 40,
+            "GITHUB_ACTIONS": "true", "GITHUB_SHA": "b" * 40,
+        }, clear=True):
+            with patch.object(sandbox, "prerequisites") as prereq:
+                with self.assertRaisesRegex(sandbox.SandboxError, "prebuilt image identity"):
+                    sandbox.create()
+                prereq.assert_not_called()
+
+    def test_ci_refuses_legacy_run_id_before_contacting_docker(self):
+        env = {
+            "CLINIC_REQUIRE_PREBUILT": "1",
+            "CLINIC_CI_IMAGE_TAG": "a" * 40,
+            "GITHUB_ACTIONS": "true", "GITHUB_SHA": "a" * 40,
+        }
+        with patch.dict(os.environ, env), patch.object(
+                sandbox, "prerequisites") as prereq:
+            with self.assertRaisesRegex(
+                    sandbox.SandboxError, "Required CI prebuilt image identity mismatch"):
+                sandbox.load(self.run_id)
+            prereq.assert_not_called()
+        with patch.dict(os.environ, env), patch.object(
+                sandbox, "check_context") as context:
+            with self.assertRaisesRegex(
+                    sandbox.SandboxError, "Required CI prebuilt image identity mismatch"):
+                sandbox.start(self.manifest)
+            context.assert_not_called()
+
+    def test_ci_refuses_mismatched_existing_prebuilt_tag(self):
+        self.manifest["prebuilt_tag"] = "b" * 40
+        env = {
+            "CLINIC_REQUIRE_PREBUILT": "1",
+            "CLINIC_CI_IMAGE_TAG": "a" * 40,
+            "GITHUB_ACTIONS": "true", "GITHUB_SHA": "a" * 40,
+        }
+        with patch.dict(os.environ, env):
+            with self.assertRaisesRegex(sandbox.SandboxError, "identity mismatch"):
+                sandbox.assert_required_prebuilt(self.manifest)
+
+    def test_prebuilt_compose_uses_owned_fixed_overlay(self):
+        self.manifest["prebuilt_tag"] = "a" * 40
+        with patch.dict(os.environ, {"COMPOSE_FILE": "foreign.yml",
+                                     "CLINIC_CI_IMAGE_TAG": "b" * 40}):
+            with patch.object(sandbox, "command", return_value="") as runner:
+                sandbox.compose(self.manifest, "ps")
+        argv = runner.call_args.args[0]
+        self.assertIn(str(sandbox.PREBUILT_OVERRIDE), argv)
+        self.assertNotIn("foreign.yml", argv)
+        self.assertEqual(runner.call_args.kwargs["env"]["CLINIC_CI_IMAGE_TAG"], "a" * 40)
+
+    def test_prebuilt_config_refuses_build_or_remote_pull(self):
+        self.manifest["prebuilt_tag"] = "a" * 40
+        config = self.valid_config()
+        for service in ("clinic-server", "clinic-client"):
+            config["services"][service].update({
+                "image": f"clinic-ci-{service.removeprefix('clinic-')}:{'a' * 40}",
+                "pull_policy": "never"
+            })
+        self.assertEqual(self.check(config)["name"], self.manifest["project"])
+        for bad in (
+            {"build": {"context": "."}},
+            {"pull_policy": "always"},
+            {"image": "untrusted/image:latest"},
+        ):
+            changed = json.loads(json.dumps(config))
+            changed["services"]["clinic-server"].update(bad)
+            with self.subTest(bad=bad), self.assertRaisesRegex(
+                    sandbox.SandboxError, "prebuilt image config|Prebuilt image config"):
+                self.check(changed)
+
+    def test_prebuilt_source_label_required_before_any_stack_start(self):
+        self.manifest["prebuilt_tag"] = "a" * 40
+        empty = {"container": [], "network": [], "volume": []}
+        with patch.object(sandbox, "check_context"), patch.object(
+                sandbox, "check_config"), patch.object(
+                sandbox, "docker_objects", return_value=empty), patch.object(
+                sandbox, "docker", return_value="different-commit"), patch.object(
+                sandbox, "compose") as command:
+            with self.assertRaisesRegex(sandbox.SandboxError, "Missing or unverified"):
+                sandbox.start(self.manifest)
+            command.assert_not_called()
+        self.assertEqual(self.manifest["status"], "created")
+
+    def test_prebuilt_start_never_builds_or_pulls(self):
+        self.manifest["prebuilt_tag"] = "a" * 40
+        empty = {"container": [], "network": [], "volume": []}
+        with patch.object(sandbox, "check_context"), patch.object(
+                sandbox, "check_config"), patch.object(
+                sandbox, "docker_objects", return_value=empty), patch.object(
+                sandbox, "verify_prebuilt_images"), patch.object(
+                sandbox, "verify_objects", return_value=empty), patch.object(
+                sandbox, "compose", return_value="") as command:
+            sandbox.start(self.manifest)
+            self.assertIn(
+                (self.manifest, "up", "--no-build", "--detach"),
+                [call.args for call in command.call_args_list])
+            self.assertFalse(any("--build" in call.args for call in command.call_args_list))
 
 
 if __name__ == "__main__":
