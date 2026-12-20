@@ -568,7 +568,7 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert \"accepting connections\" in status",
       "status": "REVIEW_PENDING",
-      "source_line": 108,
+      "source_line": 117,
       "target_excerpts": [
         "\"postgres\", \"pg_isready\",",
         "\"-U\", values[\"POSTGRES_USER\"], \"-d\", values[\"POSTGRES_DB\"]",
@@ -583,7 +583,7 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "topics = owned_compose(",
       "status": "REVIEW_PENDING",
-      "source_line": 113,
+      "source_line": 122,
       "target_excerpts": [
         "\"/opt/bitnami/kafka/bin/kafka-topics.sh\",",
         "\"--bootstrap-server\", \"kafka:9092\", \"--list\",",
@@ -598,7 +598,7 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert response.status == 200",
       "status": "REVIEW_PENDING",
-      "source_line": 127,
+      "source_line": 136,
       "target_excerpts": [
         "base = test_runner.published_port(sandbox, \"clinic-client\", 8081)",
         "with request.urlopen(base + \"/login\", timeout=10) as response:",
@@ -613,7 +613,7 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
       "status": "REVIEW_PENDING",
-      "source_line": 146,
+      "source_line": 155,
       "target_excerpts": [
         "definitions = camunda.query(\"/process-definition\", key=process_key)",
         "assert any(item.get(\"key\") == process_key for item in definitions"
@@ -627,7 +627,7 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
       "status": "REVIEW_PENDING",
-      "source_line": 153,
+      "source_line": 162,
       "target_excerpts": [
         "BPMN_KEYS = (\"user_process\", \"dental_clinic_process\", \"lab_process\")",
         "assert any(item.get(\"key\") == process_key for item in definitions"
@@ -641,7 +641,7 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert camunda.lab_order_history_count(order.order_id) == 1",
       "status": "REVIEW_PENDING",
-      "source_line": 182,
+      "source_line": 191,
       "target_excerpts": [
         "publish_duplicate(sandbox, order.order_id, case.treatment_id,",
         "assert camunda.lab_order_history_count(order.order_id) == 1"
@@ -654,7 +654,7 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert after_replay[0].completed is True",
       "status": "REVIEW_PENDING",
-      "source_line": 186,
+      "source_line": 195,
       "target_excerpts": [
         "assert after_replay[0].status == \"LAB_WORKFLOW_COMPLETED\"",
         "assert after_replay[0].completed is True"
@@ -667,7 +667,7 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert quarantined == \"{not-json\"",
       "status": "REVIEW_PENDING",
-      "source_line": 204,
+      "source_line": 213,
       "target_excerpts": [
         "publish_malformed_fixture(sandbox)",
         "quarantined = read_quarantined_fixture(sandbox)",
@@ -681,7 +681,7 @@
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
       "status": "RELATED_ONLY",
-      "source_line": 225,
+      "source_line": 234,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
         "published.assert_not_called()",
@@ -695,7 +695,7 @@
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
       "status": "RELATED_ONLY",
-      "source_line": 231,
+      "source_line": 240,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
         "published.assert_not_called()",
@@ -709,7 +709,7 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"status\"], \"ok\")",
       "status": "RELATED_ONLY",
-      "source_line": 263,
+      "source_line": 272,
       "target_excerpts": [
         "self.assertEqual(result[\"status\"], \"ok\")"
       ]
@@ -721,7 +721,7 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)",
       "status": "RELATED_ONLY",
-      "source_line": 264,
+      "source_line": 273,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)"
       ]
@@ -733,7 +733,7 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)",
       "status": "RELATED_ONLY",
-      "source_line": 265,
+      "source_line": 274,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)"
       ]
@@ -745,7 +745,7 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)",
       "status": "RELATED_ONLY",
-      "source_line": 266,
+      "source_line": 275,
       "target_excerpts": [
         "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)"
       ]
@@ -757,7 +757,7 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))",
       "status": "RELATED_ONLY",
-      "source_line": 267,
+      "source_line": 276,
       "target_excerpts": [
         "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))"
       ]
@@ -769,7 +769,7 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"mode\"], \"dry_run\")",
       "status": "RELATED_ONLY",
-      "source_line": 284,
+      "source_line": 293,
       "target_excerpts": [
         "self.assertEqual(result[\"mode\"], \"dry_run\")"
       ]
@@ -781,7 +781,7 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"events\"], [])",
       "status": "RELATED_ONLY",
-      "source_line": 285,
+      "source_line": 294,
       "target_excerpts": [
         "self.assertEqual(result[\"events\"], [])"
       ]
@@ -793,7 +793,7 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(result[\"state_written\"])",
       "status": "RELATED_ONLY",
-      "source_line": 286,
+      "source_line": 295,
       "target_excerpts": [
         "self.assertFalse(result[\"state_written\"])"
       ]
@@ -805,7 +805,7 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(state.exists())",
       "status": "RELATED_ONLY",
-      "source_line": 289,
+      "source_line": 298,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
       ]
@@ -817,7 +817,7 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
       "status": "RELATED_ONLY",
-      "source_line": 290,
+      "source_line": 299,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"
       ]
@@ -829,7 +829,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"status\"], \"ok\")",
       "status": "RELATED_ONLY",
-      "source_line": 306,
+      "source_line": 315,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"status\"], \"ok\")"
       ]
@@ -841,7 +841,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")",
       "status": "RELATED_ONLY",
-      "source_line": 307,
+      "source_line": 316,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")"
       ]
@@ -853,7 +853,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(result[\"alerts\"][\"state_written\"])",
       "status": "RELATED_ONLY",
-      "source_line": 308,
+      "source_line": 317,
       "target_excerpts": [
         "self.assertFalse(result[\"alerts\"][\"state_written\"])"
       ]
@@ -865,7 +865,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"events\"], [])",
       "status": "RELATED_ONLY",
-      "source_line": 309,
+      "source_line": 318,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"events\"], [])"
       ]
@@ -877,7 +877,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)",
       "status": "RELATED_ONLY",
-      "source_line": 310,
+      "source_line": 319,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)"
       ]
@@ -889,7 +889,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(state.exists())",
       "status": "RELATED_ONLY",
-      "source_line": 313,
+      "source_line": 322,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
       ]
@@ -901,7 +901,7 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
       "status": "RELATED_ONLY",
-      "source_line": 314,
+      "source_line": 323,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"
       ]
@@ -910,7 +910,7 @@
   "ci_sources": [
     {
       "path": ".github/workflows/verify-clinic.yml",
-      "git_blob_sha": "3f79038b17a8cbe0c97f4ecb2942d3b918447ef6"
+      "git_blob_sha": "fa2b48ba786069290c90905dd11ed5b730d8cbc0"
     }
   ]
 }
