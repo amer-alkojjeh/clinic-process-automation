@@ -97,8 +97,17 @@ jobs:
           print(f"Verified {len(published)} loopback-only published ports.")
           PY
 
-      - name: Build and start the application stack
-        run: docker compose up --build --detach
+      # Build each Maven image separately and serialize Compose operations.
+      # This avoids concurrent cold-cache downloads from Maven Central and limits
+      # parallel pulls/build operations in the CI runner.
+      - name: Build clinic-server image
+        run: docker compose --parallel 1 build clinic-server
+
+      - name: Build clinic-client image
+        run: docker compose --parallel 1 build clinic-client
+
+      - name: Start the application stack without rebuilding
+        run: docker compose --parallel 1 up --no-build --detach
 
       - name: Verify PostgreSQL
         run: |
