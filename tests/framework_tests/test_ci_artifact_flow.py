@@ -95,8 +95,8 @@ def assert_workflow(text):
     # The defect-fix branch may be a PR target for isolated review; only
     # pushing to it as well would create a duplicate verification run.
     event_header = text.split("\njobs:\n", 1)[0]
-    push = re.search(r"(?ms)^  push:\n(.*?)(?=^  [a-z_]+:|\\Z)", event_header)
-    if push and re.search(r"(?m)^      - fix/verified-defects-2026-12-07\\s*$",
+    push = re.search(r"(?ms)^  push:\n(.*?)(?=^  [a-z_]+:|\Z)", event_header)
+    if push and re.search(r"(?m)^      - fix/verified-defects-2026-12-07\s*$",
                           push.group(1)):
         raise ArtifactFlowError("Duplicate push and PR verification enabled")
     for name in ("server", "client"):
