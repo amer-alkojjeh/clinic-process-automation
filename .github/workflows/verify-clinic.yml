@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/verified-defects-2026-12-07
   workflow_dispatch:
 
 # Superseded commits should not keep building the full Docker stack.
