@@ -36,7 +36,8 @@ def authorized_ci_event(env, event):
     """Permit only the trusted CI branch or this repository's review PR."""
     repo = "amer-alkojjeh/clinic-process-automation"
     base = "fix/verified-defects-2026-12-07"
-    review = "ci/verify-reproducible-review-20261221"
+    pr_base = "main"
+    pr_head = "fix/verified-defects-2026-12-07"
     if (env.get("GITHUB_ACTIONS") != "true"
             or env.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"
             or env.get("GITHUB_REPOSITORY") != repo):
@@ -46,8 +47,8 @@ def authorized_ci_event(env, event):
         return True
     if (env.get("CLINIC_REQUIRE_PREBUILT") != "1"
             or env.get("GITHUB_EVENT_NAME") != "pull_request"
-            or env.get("GITHUB_BASE_REF") != base
-            or env.get("GITHUB_HEAD_REF") != review):
+            or env.get("GITHUB_BASE_REF") != pr_base
+            or env.get("GITHUB_HEAD_REF") != pr_head):
         return False
     match = re.fullmatch(r"refs/pull/([1-9][0-9]*)/merge",
                          env.get("GITHUB_REF", ""))
@@ -57,8 +58,8 @@ def authorized_ci_event(env, event):
         pr = event["pull_request"]
         return (type(pr["number"]) is int
                 and pr["number"] == int(match.group(1))
-                and pr["head"]["ref"] == review
-                and pr["base"]["ref"] == base
+                and pr["head"]["ref"] == pr_head
+                and pr["base"]["ref"] == pr_base
                 and pr["head"]["repo"]["full_name"] == repo
                 and pr["base"]["repo"]["full_name"] == repo)
     except (KeyError, TypeError, ValueError):
