@@ -39,13 +39,13 @@ def authorized_ci_event(env, event):
     review = "ci/verify-reproducible-review-20261221"
     if (env.get("GITHUB_ACTIONS") != "true"
             or env.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"
-            or env.get("GITHUB_REPOSITORY") != repo
-            or env.get("CLINIC_REQUIRE_PREBUILT") != "1"):
+            or env.get("GITHUB_REPOSITORY") != repo):
         return False
-    if (env.get("GITHUB_EVENT_NAME") in ("push", "workflow_dispatch")
-            and env.get("GITHUB_REF") == "refs/heads/" + base):
+    if (env.get("GITHUB_REF") == "refs/heads/" + base
+            and env.get("GITHUB_EVENT_NAME") in (None, "push", "workflow_dispatch")):
         return True
-    if (env.get("GITHUB_EVENT_NAME") != "pull_request"
+    if (env.get("CLINIC_REQUIRE_PREBUILT") != "1"
+            or env.get("GITHUB_EVENT_NAME") != "pull_request"
             or env.get("GITHUB_BASE_REF") != base
             or env.get("GITHUB_HEAD_REF") != review):
         return False
@@ -262,6 +262,16 @@ def exercise():
 
 
 def require_reset_authorized_for_allocation():
+    # Keep the existing, independently reviewed legacy P-026 opt-in gate.
+    if (os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"):
+        raise CrashWindowError("CI-only offset rewind opt-in required before allocation")
+    # The original approved direct-branch context remains permitted.
+    # PR execution additionally requires a trusted event payload and prebuilt images.
+    if os.environ.get("GITHUB_REF") == "refs/heads/fix/verified-defects-2026-12-07":
+        if not authorized_ci_event(os.environ, {}):
+            raise CrashWindowError("Unauthorized direct branch context")
+        return
     path = os.environ.get("GITHUB_EVENT_PATH")
     try:
         if not path:

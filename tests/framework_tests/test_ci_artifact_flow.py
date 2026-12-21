@@ -260,8 +260,9 @@ class ArtifactFlowContracts(unittest.TestCase):
 
     def test_qa07_missing_dependency_is_blocked(self):
         source = WORKFLOW.read_text()
-        changed = source.replace("needs: qa07-broker-restart",
-                                 "needs: qa07-flyway", 1)
+        changed = source.replace("needs: [qa07-broker-restart, build-runtime-images]",
+                                 "needs: [qa07-flyway, build-runtime-images]", 1)
+        self.assertNotEqual(source, changed)
         with self.assertRaisesRegex(ArtifactFlowError, "stage dependency"):
             assert_workflow(changed)
 
