@@ -326,8 +326,8 @@
       "legacy_assertion": "if [ \"${GITHUB_ACTIONS:-}\" != \"true\" ] || [ \"${CLINIC_ALLOW_OFFSET_RESET_IN_CI:-}\" != \"1\" ]; then",
       "independent_target": "scripts/test_kafka_crash_window.py",
       "evidence_excerpt": [
-        "if (os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
-        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\"):"
+        "os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
+        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\""
       ],
       "review_level": "REVIEW_PENDING",
       "source_level_finding": "CI-only offset rewind: new guard also restricts repo and branch; prove no reset occurs outside authorized ephemeral runner.",
@@ -340,7 +340,7 @@
       "independent_target": "scripts/test_kafka_crash_window.py",
       "evidence_excerpt": [
         "if before_dlt < 1 or end_offset <= 0:",
-        "previous_offset = caught_up(manifest, end_offset)"
+        "previous_offset = caught_up("
       ],
       "review_level": "REVIEW_PENDING",
       "source_level_finding": "Kafka input end offset must be positive before reset; preserve DLT initial-state precondition.",
@@ -352,8 +352,8 @@
       "legacy_assertion": "if [[ \"$rewound\" =~ ^[0-9]+$ ]] && [ \"$rewound\" -lt \"$committed\" ]; then",
       "independent_target": "scripts/test_kafka_crash_window.py",
       "evidence_excerpt": [
-        "\"clinic-server\")",
-        "\"--reset-offsets\", \"--to-earliest\", \"--execute\"",
+        "if running.strip():",
+        "\"--reset-offsets\",",
         "if rewound < previously_committed:"
       ],
       "review_level": "REVIEW_PENDING",
@@ -366,8 +366,8 @@
       "legacy_assertion": "test \"$order_count\" = \"1\"",
       "independent_target": "scripts/test_kafka_crash_window.py",
       "evidence_excerpt": [
-        "replay_reached_end(manifest, end_offset, before_dlt)",
-        "check_one_process_and_order(manifest, values, order_id, treatment_id)"
+        "        replay_reached_end(\n            manifest,\n            end_offset,\n            before_dlt,\n        )",
+        "        check_one_process_and_order(\n            manifest,\n            values,\n            order_id,\n            treatment_id,\n        )"
       ],
       "review_level": "REVIEW_PENDING",
       "source_level_finding": "Following rewind, replay must catch up, re-quarantine malformed payload and preserve one row and one BPMN process.",
