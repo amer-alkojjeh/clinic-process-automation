@@ -39,6 +39,7 @@ jobs:
           set -euo pipefail
           cp .env.example .env
           docker compose -f docker-compose.yml -f tests/infra/compose.prebuilt.yml config --quiet
+          docker compose -f docker-compose.yml -f tests/infra/compose.prebuilt.yml -f tests/infra/compose.ci-runtime.yml config --quiet
           docker compose -f docker-compose.yml -f tests/infra/compose.test.yml -f tests/infra/compose.prebuilt.yml config --quiet
 
   server-tests:
@@ -159,7 +160,7 @@ jobs:
     env:
       CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
       CLINIC_REQUIRE_PREBUILT: "1"
-      COMPOSE_FILE: docker-compose.yml:tests/infra/compose.prebuilt.yml
+      COMPOSE_FILE: docker-compose.yml:tests/infra/compose.prebuilt.yml:tests/infra/compose.ci-runtime.yml
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -196,6 +197,9 @@ jobs:
           published = [(service, port) for service, data in config["services"].items()
                        for port in data.get("ports", [])]
           assert published, "Expected local development ports"
+          assert any(service == "clinic-server" and int(port.get("target", -1)) == 8080
+                     and str(port.get("published")) == "8080" and port.get("host_ip") == "127.0.0.1"
+                     for service, port in published), "Camunda REST must be reachable only on CI loopback:8080"
           for service, port in published:
               address = port.get("host_ip")
               assert address == "127.0.0.1", (
