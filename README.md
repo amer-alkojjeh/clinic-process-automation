@@ -19,8 +19,67 @@ End-to-end BPMN-driven system for streamlining healthcare operations. Automates 
 - **CI/CD & Orchestration:** Jenkins pipelines with AWS (ECR, EC2, EKS) and Kubernetes for scalable deployments.
 - **BPMN Workflow Engine:** Camunda for transparent, model-driven execution and lifecycle management.
 
-## Application architecture
+## Architecture
 
-The project consists of a Spring Boot/Camunda workflow server, a Spring Boot client application, PostgreSQL for persistence, and Kafka for event-driven clinic-to-laboratory communication. Docker Compose supports local development and testing.
+```markdown           
+                +---------------------------------------------------------------+
+                |                         GitHub Repository                     |
+                +---------------------------+-----------------------------------+
+                                            |
+                                            | webhook
+                                            ▼
+                +---------------------------------------------------------------+
+                |                      Nginx (Reverse Proxy / Ingress)          |
+                +---------------------------+-----------------------------------+
+                                            |
+                                            +----------------------------+
+                                            |                            |
+                                    +-------▼-------+            +-------▼-------+
+                                    | Jenkins CI    |            |  AWS ECR      |
+                                    | - Run Tests   |            |  (Docker      |
+                                    | - Build &     |            |   Registry)   |
+                                    |   Push Images |            +---------------+
+                                    +-------+-------+
+                                            |
+                                            | Deploy Docker Images
+                                            ▼
+                +---------------------------------------------------------------+
+                |                 AWS EKS Kubernetes Cluster                    |
+                |                                                               |
+                |  +---------------------+   +---------------------+            |
+                |  | Deployment:         |   | Deployment:         |            |
+                |  | Camunda BPM Server  |   | Client Service      |            |
+                |  | (Spring Boot)       |   | (Spring Boot + UI)  |            |
+                |  +---------------------+   +---------------------+            |
+                |                                                               |
+                |  +---------------------+   +---------------------+            |
+                |  | Deployment:         |   | Deployment:         |            |
+                |  | Kafka Broker(s)     |   | Zookeeper           |            |
+                |  | (Containers)        |   | (Containers)        |            |
+                |  +---------------------+   +---------------------+            |
+                |                                                               |
+                |  +---------------------+                                      |
+                |  | Deployment:         |                                      |
+                |  | PostgreSQL          |                                      |
+                |  | (StatefulSet + PV)  |                                      |
+                |  +---------------------+                                      |
+                |                                                               |
+                |  +---------------------------------------------------------+  |
+                |  | Services: Internal Service Communication & Kafka Topics |  |
+                |  +---------------------------------------------------------+  |
+                +---------------------------------------------------------------+
+                                             ▲
+                                             │
+                                    Local developer
+                                    triggers GitHub push
+                                             │
+                         +-------------------------------------------+
+                         | Local Development (docker-compose)        |
+                         +-------------------------------------------+
+                         | Camunda BPM Server (Spring Boot)          |
+                         | Client Service (Spring Boot + HTML/CSS/JS)|
+                         | Kafka + Zookeeper (Container)             |
+                         | PostgreSQL (Container)                    | 
+                         +-------------------------------------------+
 
-This README describes the application; development and deployment plans are maintained separately in project documentation.
+```
