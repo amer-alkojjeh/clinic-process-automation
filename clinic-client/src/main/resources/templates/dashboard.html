@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>Login V1</title>
+    <title>Patient treatment dashboard</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!--===============================================================================================-->
@@ -30,7 +30,7 @@
                 <img src="img01.png" alt="IMG">
             </div>
 
-            <form action="sendRequest" class="login100-form validate-form"  method="post">
+            <form th:action="@{/sendRequest}" class="login100-form validate-form"  method="post">
 					<span class="login100-form-title">
 						Treatment request
 					</span>
@@ -77,12 +77,52 @@
                     </button>
                 </div>
             </form>
+            <form th:action="@{/logout}" method="post" class="patient-logout">
+                <button type="submit">Sign out</button>
+            </form>
+
+            <p class="patient-notification-link"><a th:href="@{/notifications}">View my notifications</a></p>
+
+            <section class="patient-history" aria-labelledby="history-heading" th:if="${treatments != null}">
+                <h2 id="history-heading">My treatment requests</h2>
+                <p th:if="${#lists.isEmpty(treatments)}">You have no recorded treatment requests yet.</p>
+                <div class="history-scroll" th:unless="${#lists.isEmpty(treatments)}">
+                    <table>
+                        <thead>
+                            <tr><th>Treatment</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="treatment : ${treatments}">
+                                <td th:text="${treatment.type}">Treatment</td>
+                                <td th:text="${treatment.date}">Date</td>
+                                <td th:text="${treatment.status}">Status</td>
+                                <td>
+                                    <a th:href="@{/treatments/{id}(id=${treatment.id})}">Open request</a>
+                                    <a th:if="${treatment.status != null and treatment.status.name() == 'COMPLETED'}"
+                                       th:href="@{/treatments/{id}/invoice(id=${treatment.id})}">
+                                        Checkout draft
+                                    </a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <p class="history-error" th:if="${historyError}" th:text="${historyError}"></p>
         </div>
     </div>
 </div>
 
 
 <style>
+    .patient-history { width: 100%; margin-top: 32px; border-top: 1px solid #e8e8ec; padding-top: 20px; }
+    .patient-history h2 { font-size: 19px; margin-bottom: 15px; }
+    .history-scroll { overflow-x: auto; width: 100%; }
+    .patient-history table { width: 100%; border-collapse: collapse; min-width: 500px; }
+    .patient-history th, .patient-history td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eeeeef; font-size: 13px; }
+    .patient-history a { color: #2457a6; font-weight: 600; }
+    .history-error { width: 100%; color: #a12626; margin-top: 12px; }
+
 
 
     /*//////////////////////////////////////////////////////////////////

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My clinic notifications</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f5f6fa; color: #172330; margin: 0; padding: 2rem; }
+    main { background: white; max-width: 760px; margin: 2rem auto; padding: 2rem; border-radius: 12px; box-shadow: 0 3px 20px #0001; }
+    article { border-bottom: 1px solid #e6e8ed; padding: 1rem 0; }
+    .unread { border-left: 4px solid #2457a6; padding-left: 1rem; }
+    .date { color: #667085; font-size: .86rem; } .error { color: #a12626; }
+    form { margin-top: .5rem; } a { color: #2457a6; } button { cursor: pointer; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>My notifications</h1>
+  <p>Updates about your treatment requests and feedback opportunities.</p>
+  <p class="error" th:if="${error}" th:text="${error}"></p>
+  <p th:if="${#lists.isEmpty(notifications)}">No notifications yet.</p>
+  <article th:each="notification : ${notifications}" th:classappend="${notification.readAt == null} ? 'unread' : ''">
+    <p th:text="${notification.message}">A clinic update is available.</p>
+    <p class="date" th:text="${notification.createdAt}">Date</p>
+    <a th:href="@{/treatments/{id}(id=${notification.treatmentId})}">Open treatment</a>
+    <form th:if="${notification.readAt == null}" th:action="@{/notifications/{id}/read(id=${notification.id})}" method="post">
+      <button type="submit">Mark as read</button>
+    </form>
+  </article>
+  <p><a th:href="@{/dashboard}">Back to dashboard</a></p>
+</main>
+</body>
+</html>

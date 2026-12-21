@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Clinic staff administration</title>
+    <style>
+        body { margin: 0; background: #f3f5f8; color: #172033; font-family: Arial, sans-serif; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 22px max(24px, calc((100% - 1120px)/2)); background: white; border-bottom: 1px solid #e1e6ee; }
+        main { max-width: 1120px; margin: 32px auto; padding: 0 20px; }
+        h1 { margin: 0; font-size: 25px; }
+        h2 { margin-top: 0; font-size: 19px; }
+        a { color: #2457a6; text-decoration: none; font-weight: 600; }
+        .muted { color: #657187; }
+        .panel { background: white; padding: 24px; margin-bottom: 22px; border-radius: 12px; box-shadow: 0 8px 24px rgba(20,35,60,.06); }
+        label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 14px; }
+        input { box-sizing: border-box; width: 100%; max-width: 520px; padding: 11px; border: 1px solid #cbd3df; border-radius: 7px; font: inherit; }
+        button { padding: 9px 13px; border: 1px solid #cbd3df; border-radius: 7px; background: white; cursor: pointer; }
+        button.primary { margin-top: 18px; background: #2457a6; color: white; border-color: #2457a6; }
+        table { width: 100%; border-collapse: collapse; min-width: 680px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #edf0f4; }
+        th { color: #596579; font-size: 13px; }
+        .table-scroll { overflow-x: auto; }
+        .notice { padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
+        .success { background: #edf7f0; color: #21613a; }
+        .error { background: #fff0f0; color: #a12626; }
+        .status { font-size: 12px; font-weight: 700; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>Clinic staff accounts</h1>
+        <p class="muted" th:if="${clinicStaffName}" th:text="${clinicStaffName}">Clinic administrator</p>
+    </div>
+    <nav>
+        <a th:href="@{/clinic/dashboard}">Treatment queue</a>
+        <span> · </span>
+        <form th:action="@{/clinic/logout}" method="post" style="display:inline">
+            <button type="submit">Sign out</button>
+        </form>
+    </nav>
+</header>
+<main>
+    <p><a th:href="@{/clinic/dashboard}">← Back to treatment queue</a></p>
+    <p class="notice success" th:if="${success}" th:text="${success}"></p>
+    <p class="notice error" th:if="${error}" th:text="${error}"></p>
+
+    <section class="panel">
+        <h2>Create a staff account</h2>
+        <p class="muted">New accounts receive the clinic staff role. The bootstrap administrator remains protected.</p>
+        <form th:action="@{/clinic/admin/staff}" method="post">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" minlength="3" maxlength="80" autocomplete="username" required>
+            <label for="displayName">Display name</label>
+            <input id="displayName" name="displayName" type="text" minlength="2" maxlength="120" required>
+            <label for="password">Temporary password</label>
+            <input id="password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required>
+            <button class="primary" type="submit">Create staff account</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Existing accounts</h2>
+        <div class="table-scroll">
+            <table th:if="${!#lists.isEmpty(staffAccounts)}">
+                <thead>
+                <tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Created</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="staff : ${staffAccounts}">
+                    <td th:text="${staff.username}">username</td>
+                    <td th:text="${staff.displayName}">Name</td>
+                    <td th:text="${staff.role}">CLINIC_STAFF</td>
+                    <td class="status" th:text="${staff.enabled ? 'Enabled' : 'Disabled'}">Enabled</td>
+                    <td th:text="${staff.createdAt}">Date</td>
+                    <td>
+                        <form th:if="${staff.role == 'CLINIC_STAFF'}"
+                              th:action="@{/clinic/admin/staff/{id}/enabled(id=${staff.id})}" method="post">
+                            <button type="submit" name="enabled" th:value="${staff.enabled ? 'false' : 'true'}"
+                                    th:text="${staff.enabled ? 'Disable' : 'Enable'}">Disable</button>
+                        </form>
+                        <span class="muted" th:if="${staff.role == 'CLINIC_ADMIN'}">Bootstrap administrator</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+            <p class="muted" th:if="${#lists.isEmpty(staffAccounts)}">No clinic staff accounts have been created.</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>

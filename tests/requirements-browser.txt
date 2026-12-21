@@ -1,0 +1,3 @@
+# Optional Chromium acceptance layer; install separately from API tests.
+-r requirements-system.txt
+playwright==1.65.3

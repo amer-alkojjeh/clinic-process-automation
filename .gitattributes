@@ -1,5 +1,0 @@
-# Exclude all file types from language statistics
-* -linguist-detectable
-
-# Include Java source files
-*.java linguist-detectable linguist-language=Java

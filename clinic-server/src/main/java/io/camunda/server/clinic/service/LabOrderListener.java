@@ -1,12 +1,10 @@
 package io.camunda.server.clinic.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.camunda.bpm.engine.RuntimeService;
+import io.camunda.server.clinic.dto.LabOrderEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
@@ -15,12 +13,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class LabOrderListener {
     private static final Logger log = LoggerFactory.getLogger(LabOrderListener.class);
-    private final RuntimeService runtimeService;
+    private final LabOrderService orders;
     private final ObjectMapper objectMapper;
 
-    @Autowired
-    public LabOrderListener(RuntimeService runtimeService, ObjectMapper objectMapper) {
-        this.runtimeService = runtimeService;
+    public LabOrderListener(LabOrderService orders, ObjectMapper objectMapper) {
+        this.orders = orders;
         this.objectMapper = objectMapper;
     }
 
@@ -28,32 +25,16 @@ public class LabOrderListener {
     public void receive(String payload,
                         @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
                         @Header(KafkaHeaders.OFFSET) long offset) {
-
-        log.debug("offset={} partition={} payload={}", offset, partition, payload);
-        JsonNode node;
+        LabOrderEvent event;
         try {
-            node = objectMapper.readTree(payload);
+            event = objectMapper.readValue(payload, LabOrderEvent.class);
         } catch (JsonProcessingException e) {
-            log.error("Bad JSON: {}", payload, e);
-            return;
+            // Propagate to Spring Kafka error handling; never acknowledge invalid
+            // messages as successfully processed.
+            throw new IllegalArgumentException("Invalid Kafka lab order payload", e);
         }
-
-        JsonNode idNode = node.get("orderId");
-        if (idNode == null || idNode.isNull()) {
-            log.error("orderId missing in {}", payload);
-            return;
-        }
-        String orderId = idNode.asText();
-        try {
-            runtimeService.createMessageCorrelation("LabProcessStartMessage")
-                    .setVariable("orderId", orderId)
-                    .correlateStartMessage();
-            log.info("Started lab process for orderId={}", orderId);
-        } catch (Exception e) {
-            log.error("Failed to correlate message", e);
-        }
-
+        orders.processReceivedEvent(event);
+        log.info("Consumed lab workflow event orderId={} partition={} offset={}",
+                event.orderId(), partition, offset);
     }
-
-
 }

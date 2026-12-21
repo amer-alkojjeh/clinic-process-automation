@@ -1,0 +1,51 @@
+name: QA-07 isolated Kafka broker and consumer restart
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  owned-broker-restart:
+    runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+      - name: Verify and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-system.txt
+      - name: Install system test dependency
+        run: python3 -m pip install --disable-pip-version-check -r tests/requirements-system.txt
+      - name: Verify framework and restart safety contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Rehearse broker and consumer restart in owned sandbox
+        run: python3 scripts/test_kafka_broker_restart.py
+      - name: Upload safe broker restart summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa07-broker-restart-evidence
+          path: tests/reports/kafka-restart-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn

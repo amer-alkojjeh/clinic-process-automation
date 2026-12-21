@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
 	<title>Feedback</title>
 	<meta charset="UTF-8">
@@ -30,35 +30,26 @@
 					<img src="img01.png" alt="IMG">
 				</div>
 
-				<form class="login100-form validate-form">
-					<span class="login100-form-title">
-						Feedback
-					</span>
-
-					<div class="wrap-input100 validate-input">
-  <select class="custom-select" id="inputGroupSelect01">
-    <option selected>Please rate our service</option>
-    <option value="Excellent">Excellent</option>
-    <option value="Good">Good</option>s
-    <option value="Satisfactory">Satisfactory</option>
-    <option value="Poor">Poor</option>
-  </select>
-</div>
-
-					<div class="wrap-input100 validate-input">
-						  <textarea class="form-control rounded-0" id="exampleFormControlTextarea1" rows="10" placeholder="Additional note"></textarea>
-
-					</div>
-
-
-		
-					
-					<div class="container-login100-form-btn">
-						<button class="login100-form-btn" formaction="done">
-							Submit feedback
-						</button>
-					</div>
-				</form>
+				<form class="login100-form validate-form" th:action="@{/submitFeedback}" method="post">
+                    <span class="login100-form-title">Feedback</span>
+                    <div class="wrap-input100 validate-input">
+                        <label for="rating">Please rate our service</label>
+                        <select class="custom-select" id="rating" name="rating" required>
+                            <option value="" disabled selected>Select a rating</option>
+                            <option value="Excellent">Excellent</option>
+                            <option value="Good">Good</option>
+                            <option value="Satisfactory">Satisfactory</option>
+                            <option value="Poor">Poor</option>
+                        </select>
+                    </div>
+                    <div class="wrap-input100 validate-input">
+                        <label for="comments">Additional note (optional)</label>
+                        <textarea class="form-control rounded-0" id="comments" name="comments" rows="8" maxlength="2000" placeholder="Additional note"></textarea>
+                    </div>
+                    <div class="container-login100-form-btn">
+                        <button class="login100-form-btn" type="submit">Submit feedback</button>
+                    </div>
+                </form>
 			</div>
 		</div>
 	</div>

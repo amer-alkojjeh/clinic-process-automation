@@ -1,0 +1,11 @@
+# Only load from a checksum-verified CI artifact, never rebuild or pull.
+# Docker Compose 2.24.4+ is required for !reset.
+services:
+  clinic-server:
+    image: "clinic-ci-server:${CLINIC_CI_IMAGE_TAG:?Prebuilt commit tag required}"
+    build: !reset null
+    pull_policy: never
+  clinic-client:
+    image: "clinic-ci-client:${CLINIC_CI_IMAGE_TAG:?Prebuilt commit tag required}"
+    build: !reset null
+    pull_policy: never

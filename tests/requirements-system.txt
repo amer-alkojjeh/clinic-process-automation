@@ -1,0 +1,3 @@
+# Installed only for isolated black-box system verification.
+# Pinned to a version compatible with Python 3.10+ and the CI Python 3.13 runner.
+pytest==9.0.2

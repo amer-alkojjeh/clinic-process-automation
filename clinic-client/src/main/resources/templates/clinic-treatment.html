@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Clinic treatment review</title>
+    <style>
+        body { margin: 0; background: #f3f5f8; font-family: Arial, sans-serif; color: #172033; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 22px max(24px, calc((100% - 920px)/2)); background: white; border-bottom: 1px solid #e1e6ee; }
+        main { max-width: 920px; margin: 32px auto; padding: 0 20px; }
+        h1 { margin: 0; font-size: 24px; }
+        .panel { background: white; margin-bottom: 18px; padding: 24px; border-radius: 12px; box-shadow: 0 8px 24px rgba(20,35,60,.06); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 16px; }
+        .field { margin-bottom: 12px; }
+        .label { display: block; color: #657187; font-size: 13px; margin-bottom: 5px; }
+        .value { font-weight: 600; overflow-wrap: anywhere; }
+        input, textarea { box-sizing: border-box; width: 100%; padding: 11px; border: 1px solid #cbd3df; border-radius: 8px; font: inherit; }
+        textarea { min-height: 90px; resize: vertical; }
+        label { display: block; font-weight: 600; margin: 15px 0 7px; }
+        button { padding: 11px 16px; border: 0; border-radius: 8px; background: #2457a6; color: white; font-weight: 700; cursor: pointer; margin: 12px 8px 0 0; }
+        button.secondary { background: #4f5c70; }
+        a { color: #2457a6; text-decoration: none; }
+        .muted { color: #657187; }
+        .error { color: #a12626; background: #fff0f0; padding: 10px; border-radius: 8px; }
+        .status { display: inline-block; padding: 5px 9px; border-radius: 20px; background: #edf3ff; color: #234f94; font-size: 12px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Treatment review</h1>
+    <a th:href="@{/clinic/dashboard}">Back to queue</a>
+</header>
+<main>
+    <p class="error" th:if="${error}" th:text="${error}"></p>
+    <section class="panel">
+        <div class="grid">
+            <div class="field"><span class="label">Patient</span><div class="value" th:text="${treatment.patientName}">Patient</div></div>
+            <div class="field"><span class="label">Email</span><div class="value" th:text="${treatment.patientEmail}">Email</div></div>
+            <div class="field"><span class="label">Status</span><span class="status" th:text="${treatment.status}">ACTIVE</span></div>
+            <div class="field"><span class="label">Treatment</span><div class="value" th:text="${treatment.type}">Treatment</div></div>
+            <div class="field"><span class="label">Requested date</span><div class="value" th:text="${treatment.date}">Date</div></div>
+            <div class="field"><span class="label">Requested time</span><div class="value" th:text="${treatment.time}">Time</div></div>
+        </div>
+        <div class="field"><span class="label">Patient notes</span><div class="value" th:text="${treatment.notes}">Notes</div></div>
+    </section>
+
+    <section class="panel" th:if="${treatment.status == 'ACTIVE'}">
+        <h2>Initial review</h2>
+        <p class="muted">Choose whether the requested appointment can proceed or whether an alternative should be proposed.</p>
+        <form th:action="@{/clinic/treatments/{id}/review(id=${treatment.id})}" method="post">
+            <button type="submit" name="approved" value="true">Proceed with requested appointment</button>
+            <button class="secondary" type="submit" name="approved" value="false">Propose an alternative</button>
+        </form>
+    </section>
+
+    <section class="panel" th:if="${treatment.status == 'AWAITING_CLINIC_DECISION' and treatment.decisionMode == 'CONFIRM'}">
+        <h2>Confirm requested appointment</h2>
+        <p class="muted">The requested date and time can be confirmed as submitted.</p>
+        <form th:action="@{/clinic/treatments/{id}/decision(id=${treatment.id})}" method="post">
+            <label for="comments">Clinic comments (optional)</label>
+            <textarea id="comments" name="comments" placeholder="Add a note for the patient"></textarea>
+            <button type="submit">Confirm appointment</button>
+        </form>
+    </section>
+
+    <section class="panel" th:if="${treatment.status == 'AWAITING_CLINIC_DECISION' and treatment.decisionMode == 'ALTER'}">
+        <h2>Propose an alternative appointment</h2>
+        <p class="muted">Enter the alternative date and time that should be sent to the patient.</p>
+        <form th:action="@{/clinic/treatments/{id}/decision(id=${treatment.id})}" method="post">
+            <label for="proposedDate">Proposed date</label>
+            <input id="proposedDate" type="date" name="proposedDate" required>
+            <label for="proposedTime">Proposed time</label>
+            <input id="proposedTime" type="time" name="proposedTime" min="09:00" max="19:00" step="900" required>
+            <label for="comments">Comments for the patient</label>
+            <textarea id="comments" name="comments" placeholder="Explain the proposed change"></textarea>
+            <button type="submit">Send proposed alternative</button>
+        </form>
+    </section>
+
+    <section class="panel" th:if="${treatment.status == 'AWAITING_PATIENT_RESPONSE'}">
+        <h2>Waiting for patient response</h2>
+        <p>The clinic decision has been sent to the patient.</p>
+        <p th:if="${treatment.clinicConfirmed}">Confirmed appointment: <strong th:text="${treatment.date + ' at ' + treatment.time}"></strong></p>
+        <p th:if="${!treatment.clinicConfirmed}">Proposed appointment: <strong th:text="${treatment.proposedDate + ' at ' + treatment.proposedTime}"></strong></p>
+        <p th:if="${treatment.clinicComments != null}" th:text="${treatment.clinicComments}"></p>
+    </section>
+</main>
+</body>
+</html>

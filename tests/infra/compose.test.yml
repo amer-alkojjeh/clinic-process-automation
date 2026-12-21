@@ -1,0 +1,51 @@
+# Compose override for explicitly owned, disposable test stacks only.
+# Requires Docker Compose >= 2.24.4 for !override.
+# Use ONLY through scripts/test_env.py; do not combine with the normal dev override.
+x-test-labels: &test-labels
+  org.clinic.test.owner: "${CLINIC_TEST_OWNER:?Test owner required}"
+  org.clinic.test.run: "${CLINIC_TEST_RUN_ID:?Test run ID required}"
+
+services:
+  postgres:
+    container_name: "clinic-test-${CLINIC_TEST_RUN_ID}-postgres"
+    env_file: !override
+      - "${CLINIC_TEST_ENV_FILE:?Test environment required}"
+    labels: *test-labels
+
+  clinic-server:
+    container_name: "clinic-test-${CLINIC_TEST_RUN_ID}-clinic-server"
+    env_file: !override
+      - "${CLINIC_TEST_ENV_FILE:?Test environment required}"
+    labels: *test-labels
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+
+  clinic-client:
+    container_name: "clinic-test-${CLINIC_TEST_RUN_ID}-clinic-client"
+    env_file: !override
+      - "${CLINIC_TEST_ENV_FILE:?Test environment required}"
+    labels: *test-labels
+    ports: !override
+      - target: 8081
+        host_ip: 127.0.0.1
+
+  zookeeper:
+    container_name: "clinic-test-${CLINIC_TEST_RUN_ID}-zookeeper"
+    labels: *test-labels
+    ports: !override []
+
+  kafka:
+    container_name: "clinic-test-${CLINIC_TEST_RUN_ID}-kafka"
+    env_file: !override
+      - "${CLINIC_TEST_ENV_FILE:?Test environment required}"
+    labels: *test-labels
+    ports: !override []
+
+volumes:
+  postgres_data:
+    labels: *test-labels
+
+networks:
+  clinic-network:
+    labels: *test-labels
