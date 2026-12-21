@@ -268,8 +268,8 @@
       "status": "REVIEW_PENDING",
       "source_line": 9,
       "target_excerpts": [
-        "if (os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
-        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\"):"
+        "os.environ.get(\"GITHUB_ACTIONS\") != \"true\"",
+        "or os.environ.get(\"CLINIC_ALLOW_OFFSET_RESET_IN_CI\") != \"1\""
       ]
     },
     {
@@ -281,7 +281,7 @@
       "source_line": 50,
       "target_excerpts": [
         "if before_dlt < 1 or end_offset <= 0:",
-        "previous_offset = caught_up(manifest, end_offset)"
+        "previous_offset = caught_up("
       ]
     },
     {
@@ -292,8 +292,8 @@
       "status": "REVIEW_PENDING",
       "source_line": 80,
       "target_excerpts": [
-        "\"clinic-server\")",
-        "\"--reset-offsets\", \"--to-earliest\", \"--execute\"",
+        "if running.strip():",
+        "\"--reset-offsets\",",
         "if rewound < previously_committed:"
       ]
     },
@@ -305,8 +305,8 @@
       "status": "REVIEW_PENDING",
       "source_line": 138,
       "target_excerpts": [
-        "replay_reached_end(manifest, end_offset, before_dlt)",
-        "check_one_process_and_order(manifest, values, order_id, treatment_id)"
+        "        replay_reached_end(\n            manifest,\n            end_offset,\n            before_dlt,\n        )",
+        "        check_one_process_and_order(\n            manifest,\n            values,\n            order_id,\n            treatment_id,\n        )"
       ]
     },
     {
