@@ -51,21 +51,21 @@ class SemanticReviewFitness(unittest.TestCase):
         self.assertEqual(len(self.review["known_crosscutting_gaps"]), 6)
 
     def test_auxiliary_ci_gates_fail_closed_for_non_successful_dependencies(self):
-        # The prior cross-workflow gh-api polling was fragile: jobs can race,
-        # be cancelled or see unrelated runs. A same-run needs graph is the
-        # authoritative dependency and cannot pass after upstream failure.
+        # Same-run ordering preserves resource control without suppressing
+        # independent QA-07 scenarios after an earlier test failure. The
+        # verified-image build remains mandatory and cancellation is respected.
         parent = (ROOT / ".github/workflows/verify-clinic.yml").read_text(
             encoding="utf-8")
         chain = (
             ("qa07-flyway", "qa07-flyway-rehearsal.yml",
              "[repeatability, build-runtime-images]"),
-            ("qa07-live-kafka", "qa07-live-kafka.yml", "qa07-flyway"),
+            ("qa07-live-kafka", "qa07-live-kafka.yml", "[qa07-flyway, build-runtime-images]"),
             ("qa07-broker-restart", "qa07-kafka-broker-restart.yml",
-             "qa07-live-kafka"),
+             "[qa07-live-kafka, build-runtime-images]"),
             ("qa07-queued-order", "qa07-queued-order-recovery.yml",
-             "qa07-broker-restart"),
+             "[qa07-broker-restart, build-runtime-images]"),
             ("qa07-crash-window", "qa07-kafka-crash-window.yml",
-             "qa07-queued-order"),
+             "[qa07-queued-order, build-runtime-images]"),
         )
         for name, file, required in chain:
             with self.subTest(path=file):
@@ -79,6 +79,7 @@ class SemanticReviewFitness(unittest.TestCase):
                 self.assertIn("docker load --input", workflow)
                 section = parent.split("\n  " + name + ":\n", 1)[1]
                 self.assertIn("    needs: " + required, section)
+                self.assertIn("if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}", section)
                 self.assertIn("    uses: ./.github/workflows/" + file, section)
 
 if __name__ == "__main__":
