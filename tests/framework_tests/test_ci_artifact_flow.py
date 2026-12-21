@@ -83,9 +83,14 @@ def assert_workflow(text):
                 or " build clinic-server" in job or " build clinic-client" in job
                 or " up --build" in job or "mvn " in job or "mvnw" in job):
             raise ArtifactFlowError("Consumer rebuilds tested code: " + name)
-    if ("COMPOSE_FILE: docker-compose.yml:tests/infra/compose.prebuilt.yml"
+    if ("COMPOSE_FILE: docker-compose.yml:tests/infra/compose.prebuilt.yml:tests/infra/compose.ci-runtime.yml"
             not in jobs["compose-runtime"]):
-        raise ArtifactFlowError("Compose runtime is not pinned to images")
+        raise ArtifactFlowError("Compose runtime is not pinned to images or loopback Camunda")
+    runtime_overlay = (ROOT / "tests/infra/compose.ci-runtime.yml").read_text()
+    if '"127.0.0.1:8080:8080"' not in runtime_overlay:
+        raise ArtifactFlowError("Camunda CI port must bind loopback only")
+    if "Camunda REST must be reachable only on CI loopback:8080" not in jobs["compose-runtime"]:
+        raise ArtifactFlowError("Missing Camunda loopback preflight assertion")
     for job, filename, dependency in RECOVERY_CHAIN:
         if job not in jobs:
             raise ArtifactFlowError("QA-07 stage is missing: " + job)
@@ -163,6 +168,19 @@ class ArtifactFlowContracts(unittest.TestCase):
             "-f docker-compose.yml config --quiet", 1)
         with self.assertRaisesRegex(ArtifactFlowError, "Preflight contract"):
             assert_workflow(changed)
+
+    def test_missing_ci_camunda_loopback_contract_fails_closed(self):
+        source = WORKFLOW.read_text()
+        altered = source.replace(
+            ":tests/infra/compose.ci-runtime.yml", "", 1)
+        self.assertNotEqual(altered, source)
+        with self.assertRaisesRegex(ArtifactFlowError, "Camunda"):
+            assert_workflow(altered)
+        altered = source.replace(
+            "Camunda REST must be reachable only on CI loopback:8080",
+            "Unchecked Camunda REST endpoint", 1)
+        with self.assertRaisesRegex(ArtifactFlowError, "Camunda"):
+            assert_workflow(altered)
 
     def test_missing_build_dependency_is_rejected(self):
         source = WORKFLOW.read_text()
