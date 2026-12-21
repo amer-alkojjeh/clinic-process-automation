@@ -40,9 +40,6 @@ class RecoveryPortTests(unittest.TestCase):
 
 class CrashAuthorizationTests(unittest.TestCase):
     def setUp(self):
-        self.repo = "amer-alkojjeh/clinic-process-automation"
-        self.base = "fix/verified-defects-2026-12-07"
-        self.review = "ci/verify-reproducible-review-20261221"
         self.env = {
             "GITHUB_ACTIONS": "true",
             "CLINIC_ALLOW_OFFSET_RESET_IN_CI": "1",
