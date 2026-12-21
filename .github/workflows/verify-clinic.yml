@@ -667,34 +667,44 @@ jobs:
   # no second Maven build, and the same verified images for every scenario.
   qa07-flyway:
     needs: [repeatability, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
     uses: ./.github/workflows/qa07-flyway-rehearsal.yml
     permissions:
       contents: read
       actions: read
 
   qa07-live-kafka:
-    needs: qa07-flyway
+    needs: [qa07-flyway, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
     uses: ./.github/workflows/qa07-live-kafka.yml
     permissions:
       contents: read
       actions: read
 
   qa07-broker-restart:
-    needs: qa07-live-kafka
+    needs: [qa07-live-kafka, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
     uses: ./.github/workflows/qa07-kafka-broker-restart.yml
     permissions:
       contents: read
       actions: read
 
   qa07-queued-order:
-    needs: qa07-broker-restart
+    needs: [qa07-broker-restart, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
     uses: ./.github/workflows/qa07-queued-order-recovery.yml
     permissions:
       contents: read
       actions: read
 
   qa07-crash-window:
-    needs: qa07-queued-order
+    needs: [qa07-queued-order, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
     uses: ./.github/workflows/qa07-kafka-crash-window.yml
     permissions:
       contents: read

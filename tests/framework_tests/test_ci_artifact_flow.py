@@ -11,10 +11,10 @@ CONSUMERS = ("compose-runtime", "sandbox-isolation", "system-functional",
 RECOVERY_CHAIN = (
     ("qa07-flyway", "qa07-flyway-rehearsal.yml",
      "[repeatability, build-runtime-images]"),
-    ("qa07-live-kafka", "qa07-live-kafka.yml", "qa07-flyway"),
-    ("qa07-broker-restart", "qa07-kafka-broker-restart.yml", "qa07-live-kafka"),
-    ("qa07-queued-order", "qa07-queued-order-recovery.yml", "qa07-broker-restart"),
-    ("qa07-crash-window", "qa07-kafka-crash-window.yml", "qa07-queued-order"),
+    ("qa07-live-kafka", "qa07-live-kafka.yml", "[qa07-flyway, build-runtime-images]"),
+    ("qa07-broker-restart", "qa07-kafka-broker-restart.yml", "[qa07-live-kafka, build-runtime-images]"),
+    ("qa07-queued-order", "qa07-queued-order-recovery.yml", "[qa07-broker-restart, build-runtime-images]"),
+    ("qa07-crash-window", "qa07-kafka-crash-window.yml", "[qa07-queued-order, build-runtime-images]"),
 )
 
 
@@ -95,7 +95,8 @@ def assert_workflow(text):
         if job not in jobs:
             raise ArtifactFlowError("QA-07 stage is missing: " + job)
         if (f"needs: {dependency}" not in jobs[job]
-                or f"uses: ./.github/workflows/{filename}" not in jobs[job]):
+                or f"uses: ./.github/workflows/{filename}" not in jobs[job]
+                or "if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}" not in jobs[job]):
             raise ArtifactFlowError("QA-07 stage dependency was changed: " + job)
     # The defect-fix branch may be a PR target for isolated review; only
     # pushing to it as well would create a duplicate verification run.
@@ -242,6 +243,20 @@ class ArtifactFlowContracts(unittest.TestCase):
         altered = source.replace("sha256sum --check", "echo bypassed", 1)
         with self.assertRaisesRegex(ArtifactFlowError, "artifact verification"):
             assert_recovery_source(filename, altered)
+
+    def test_recovery_continues_after_independent_failure_with_build_gate(self):
+        source = WORKFLOW.read_text()
+        for job, _, dependency in RECOVERY_CHAIN:
+            section = job_blocks(source)[job]
+            self.assertIn(f"needs: {dependency}", section)
+            self.assertIn("always() && !cancelled()", section)
+            self.assertIn("needs.build-runtime-images.result == 'success'", section)
+        modified = source.replace(
+            "always() && !cancelled() && needs.build-runtime-images.result == 'success'",
+            "always()", 1)
+        self.assertNotEqual(source, modified)
+        with self.assertRaisesRegex(ArtifactFlowError, "stage dependency"):
+            assert_workflow(modified)
 
     def test_qa07_missing_dependency_is_blocked(self):
         source = WORKFLOW.read_text()
