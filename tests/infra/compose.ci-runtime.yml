@@ -1,0 +1,6 @@
+# GitHub-hosted CI only: expose Camunda REST on loopback for the
+# existing workflow smoke checks. Keep developer Compose unchanged.
+services:
+  clinic-server:
+    ports:
+      - "127.0.0.1:8080:8080"
