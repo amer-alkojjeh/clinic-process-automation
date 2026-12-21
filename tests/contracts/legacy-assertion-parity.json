@@ -541,12 +541,12 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert published, \"Expected local development ports\"",
       "status": "REVIEW_PENDING",
-      "source_line": 90,
       "target_excerpts": [
         "published = published_ports(development_compose_config)",
         "assert published, \"Expected local development ports\""
       ],
-      "parity_note": "Same presence predicate on rendered development Compose; uses committed .env.example in an isolated copy, not CI workspace .env."
+      "parity_note": "Same presence predicate on rendered development Compose; uses committed .env.example in an isolated copy, not CI workspace .env.",
+      "ci_step": "Validate Docker Compose configuration"
     },
     {
       "id": "P-054",
@@ -555,11 +555,11 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert all(port.get(\"host_ip\") == \"127.0.0.1\" for _, port in published)",
       "status": "REVIEW_PENDING",
-      "source_line": 93,
       "target_excerpts": [
         "assert all(port.get(\"host_ip\") == \"127.0.0.1\" for _, port in published)"
       ],
-      "parity_note": "Same host_ip invariant across every published development port; environment/working-directory differ."
+      "parity_note": "Same host_ip invariant across every published development port; environment/working-directory differ.",
+      "ci_step": "Validate Docker Compose configuration"
     },
     {
       "id": "P-055",
@@ -568,13 +568,13 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert \"accepting connections\" in status",
       "status": "REVIEW_PENDING",
-      "source_line": 117,
       "target_excerpts": [
         "\"postgres\", \"pg_isready\",",
         "\"-U\", values[\"POSTGRES_USER\"], \"-d\", values[\"POSTGRES_DB\"]",
         "assert \"accepting connections\" in status"
       ],
-      "parity_note": "Same pg_isready database/user command, stronger stdout check, but runs against an owned ephemeral database."
+      "parity_note": "Same pg_isready database/user command, stronger stdout check, but runs against an owned ephemeral database.",
+      "ci_step": "Verify PostgreSQL"
     },
     {
       "id": "P-056",
@@ -583,13 +583,13 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "topics = owned_compose(",
       "status": "REVIEW_PENDING",
-      "source_line": 122,
       "target_excerpts": [
         "\"/opt/bitnami/kafka/bin/kafka-topics.sh\",",
         "\"--bootstrap-server\", \"kafka:9092\", \"--list\",",
         "topics = owned_compose("
       ],
-      "parity_note": "Same Kafka client-list command and zero exit requirement, but different Compose project and bounded startup handled by runner."
+      "parity_note": "Same Kafka client-list command and zero exit requirement, but different Compose project and bounded startup handled by runner.",
+      "ci_step": "Verify Kafka broker"
     },
     {
       "id": "P-057",
@@ -598,13 +598,13 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert response.status == 200",
       "status": "REVIEW_PENDING",
-      "source_line": 136,
       "target_excerpts": [
         "base = test_runner.published_port(sandbox, \"clinic-client\", 8081)",
         "with request.urlopen(base + \"/login\", timeout=10) as response:",
         "assert response.status == 200"
       ],
-      "parity_note": "Same /login path on client service, stronger HTTP 200 condition; original CI uses fixed localhost:80, test uses dynamic loopback port."
+      "parity_note": "Same /login path on client service, stronger HTTP 200 condition; original CI uses fixed localhost:80, test uses dynamic loopback port.",
+      "ci_step": "Verify patient login page"
     },
     {
       "id": "P-058",
@@ -613,12 +613,12 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
       "status": "REVIEW_PENDING",
-      "source_line": 155,
       "target_excerpts": [
         "definitions = camunda.query(\"/process-definition\", key=process_key)",
         "assert any(item.get(\"key\") == process_key for item in definitions"
       ],
-      "parity_note": "Same authenticated Camunda definition JSON key match for each of the three process keys; ephemeral credentials and ports."
+      "parity_note": "Same authenticated Camunda definition JSON key match for each of the three process keys; ephemeral credentials and ports.",
+      "ci_step": "Verify Camunda BPMN deployment"
     },
     {
       "id": "P-059",
@@ -627,12 +627,12 @@
       "target": "tests/system/scenarios/test_ci_readiness.py",
       "target_excerpt": "assert any(item.get(\"key\") == process_key for item in definitions",
       "status": "REVIEW_PENDING",
-      "source_line": 162,
       "target_excerpts": [
         "BPMN_KEYS = (\"user_process\", \"dental_clinic_process\", \"lab_process\")",
         "assert any(item.get(\"key\") == process_key for item in definitions"
       ],
-      "parity_note": "Individual pytest case fails if its expected BPMN deployment is absent; unlike the CI retry loop, readiness was established before pytest."
+      "parity_note": "Individual pytest case fails if its expected BPMN deployment is absent; unlike the CI retry loop, readiness was established before pytest.",
+      "ci_step": "Verify Camunda BPMN deployment"
     },
     {
       "id": "P-060",
@@ -641,11 +641,11 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert camunda.lab_order_history_count(order.order_id) == 1",
       "status": "REVIEW_PENDING",
-      "source_line": 191,
       "target_excerpts": [
         "publish_duplicate(sandbox, order.order_id, case.treatment_id,",
         "assert camunda.lab_order_history_count(order.order_id) == 1"
-      ]
+      ],
+      "ci_step": "Verify duplicate Kafka delivery is idempotent"
     },
     {
       "id": "P-061",
@@ -654,11 +654,11 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert after_replay[0].completed is True",
       "status": "REVIEW_PENDING",
-      "source_line": 195,
       "target_excerpts": [
         "assert after_replay[0].status == \"LAB_WORKFLOW_COMPLETED\"",
         "assert after_replay[0].completed is True"
-      ]
+      ],
+      "ci_step": "Verify duplicate Kafka delivery is idempotent"
     },
     {
       "id": "P-062",
@@ -667,12 +667,12 @@
       "target": "tests/system/scenarios/test_lab_order.py",
       "target_excerpt": "assert quarantined == \"{not-json\"",
       "status": "REVIEW_PENDING",
-      "source_line": 213,
       "target_excerpts": [
         "publish_malformed_fixture(sandbox)",
         "quarantined = read_quarantined_fixture(sandbox)",
         "assert quarantined == \"{not-json\""
-      ]
+      ],
+      "ci_step": "Verify invalid Kafka events are quarantined"
     },
     {
       "id": "P-063",
@@ -681,12 +681,12 @@
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
       "status": "RELATED_ONLY",
-      "source_line": 234,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
         "published.assert_not_called()",
         "audited.assert_not_called()"
-      ]
+      ],
+      "ci_step": "Reject dead-letter replay of completed laboratory order"
     },
     {
       "id": "P-064",
@@ -695,12 +695,12 @@
       "target": "scripts/test_lab_dead_letter_replay.py",
       "target_excerpt": "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
       "status": "RELATED_ONLY",
-      "source_line": 240,
       "target_excerpts": [
         "with self.assertRaisesRegex(\n                        replay.ReplayError, \"LAB_WORKFLOW_COMPLETED\"):",
         "published.assert_not_called()",
         "audited.assert_not_called()"
-      ]
+      ],
+      "ci_step": "Reject dead-letter replay of completed laboratory order"
     },
     {
       "id": "P-065",
@@ -709,10 +709,10 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"status\"], \"ok\")",
       "status": "RELATED_ONLY",
-      "source_line": 272,
       "target_excerpts": [
         "self.assertEqual(result[\"status\"], \"ok\")"
-      ]
+      ],
+      "ci_step": "Verify read-only laboratory operations report"
     },
     {
       "id": "P-066",
@@ -721,10 +721,10 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)",
       "status": "RELATED_ONLY",
-      "source_line": 273,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"states\"][\"LAB_WORKFLOW_COMPLETED\"], 2)"
-      ]
+      ],
+      "ci_step": "Verify read-only laboratory operations report"
     },
     {
       "id": "P-067",
@@ -733,10 +733,10 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)",
       "status": "RELATED_ONLY",
-      "source_line": 274,
       "target_excerpts": [
         "self.assertGreaterEqual(result[\"kafka\"][\"dead_letter_end_offset_sum\"], 1)"
-      ]
+      ],
+      "ci_step": "Verify read-only laboratory operations report"
     },
     {
       "id": "P-068",
@@ -745,10 +745,10 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)",
       "status": "RELATED_ONLY",
-      "source_line": 275,
       "target_excerpts": [
         "self.assertEqual(result[\"kafka\"][\"lab_consumer_lag\"], 0)"
-      ]
+      ],
+      "ci_step": "Verify read-only laboratory operations report"
     },
     {
       "id": "P-069",
@@ -757,10 +757,10 @@
       "target": "scripts/test_lab_operations_report.py",
       "target_excerpt": "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))",
       "status": "RELATED_ONLY",
-      "source_line": 276,
       "target_excerpts": [
         "self.assertTrue(all(value >= 0 for value in result[\"states\"].values()))"
-      ]
+      ],
+      "ci_step": "Verify read-only laboratory operations report"
     },
     {
       "id": "P-070",
@@ -769,10 +769,10 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"mode\"], \"dry_run\")",
       "status": "RELATED_ONLY",
-      "source_line": 293,
       "target_excerpts": [
         "self.assertEqual(result[\"mode\"], \"dry_run\")"
-      ]
+      ],
+      "ci_step": "Verify alert preview leaves state and network untouched"
     },
     {
       "id": "P-071",
@@ -781,10 +781,10 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertEqual(result[\"events\"], [])",
       "status": "RELATED_ONLY",
-      "source_line": 294,
       "target_excerpts": [
         "self.assertEqual(result[\"events\"], [])"
-      ]
+      ],
+      "ci_step": "Verify alert preview leaves state and network untouched"
     },
     {
       "id": "P-072",
@@ -793,10 +793,10 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(result[\"state_written\"])",
       "status": "RELATED_ONLY",
-      "source_line": 295,
       "target_excerpts": [
         "self.assertFalse(result[\"state_written\"])"
-      ]
+      ],
+      "ci_step": "Verify alert preview leaves state and network untouched"
     },
     {
       "id": "P-073",
@@ -805,10 +805,10 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(state.exists())",
       "status": "RELATED_ONLY",
-      "source_line": 298,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
-      ]
+      ],
+      "ci_step": "Verify alert preview leaves state and network untouched"
     },
     {
       "id": "P-074",
@@ -817,10 +817,10 @@
       "target": "scripts/test_lab_alert_dispatch.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
       "status": "RELATED_ONLY",
-      "source_line": 299,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"
-      ]
+      ],
+      "ci_step": "Verify alert preview leaves state and network untouched"
     },
     {
       "id": "P-075",
@@ -829,10 +829,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"status\"], \"ok\")",
       "status": "RELATED_ONLY",
-      "source_line": 315,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"status\"], \"ok\")"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-076",
@@ -841,10 +841,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")",
       "status": "RELATED_ONLY",
-      "source_line": 316,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"mode\"], \"dry_run\")"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-077",
@@ -853,10 +853,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(result[\"alerts\"][\"state_written\"])",
       "status": "RELATED_ONLY",
-      "source_line": 317,
       "target_excerpts": [
         "self.assertFalse(result[\"alerts\"][\"state_written\"])"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-078",
@@ -865,10 +865,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"alerts\"][\"events\"], [])",
       "status": "RELATED_ONLY",
-      "source_line": 318,
       "target_excerpts": [
         "self.assertEqual(result[\"alerts\"][\"events\"], [])"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-079",
@@ -877,10 +877,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)",
       "status": "RELATED_ONLY",
-      "source_line": 319,
       "target_excerpts": [
         "self.assertEqual(result[\"report\"][\"kafka\"][\"lab_consumer_lag\"], 0)"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-080",
@@ -889,10 +889,10 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(state.exists())",
       "status": "RELATED_ONLY",
-      "source_line": 322,
       "target_excerpts": [
         "self.assertFalse(state.exists())"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     },
     {
       "id": "P-081",
@@ -901,16 +901,36 @@
       "target": "scripts/test_lab_ops_check.py",
       "target_excerpt": "self.assertFalse(Path(str(state) + \".lock\").exists())",
       "status": "RELATED_ONLY",
-      "source_line": 323,
       "target_excerpts": [
         "self.assertFalse(Path(str(state) + \".lock\").exists())"
-      ]
+      ],
+      "ci_step": "Verify combined monitoring check remains a dry-run"
     }
   ],
   "ci_sources": [
     {
       "path": ".github/workflows/verify-clinic.yml",
-      "git_blob_sha": "fa2b48ba786069290c90905dd11ed5b730d8cbc0"
+      "ci_semantic_sha256": "d17ce843daca21d0a4e3367cb9e662dca563b862a5e4f5824ba662bf7b653905"
+    },
+    {
+      "path": ".github/workflows/qa07-flyway-rehearsal.yml",
+      "ci_semantic_sha256": "c4e256bc3bd377f45257426f28d7110cfa3adf9afb2c44ecd95dc9b35198b04d"
+    },
+    {
+      "path": ".github/workflows/qa07-kafka-broker-restart.yml",
+      "ci_semantic_sha256": "514ac6b5b1e0935da8595e7b4e016c19d7d45a82d68f5612db7130b63599849d"
+    },
+    {
+      "path": ".github/workflows/qa07-kafka-crash-window.yml",
+      "ci_semantic_sha256": "dc3b7947b12c6d0c6392e3cbf3c4824986c3884a437b9ccc5af72188105b2169"
+    },
+    {
+      "path": ".github/workflows/qa07-live-kafka.yml",
+      "ci_semantic_sha256": "8377d964ae3a340bd66304e8544e889721282a2bda8732444d1108b624448278"
+    },
+    {
+      "path": ".github/workflows/qa07-queued-order-recovery.yml",
+      "ci_semantic_sha256": "cfd7b399dd2963852d4da42ac062c4e53937320c32f9f156f559ae87c81bf760"
     }
   ]
 }

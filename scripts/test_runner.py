@@ -191,7 +191,7 @@ def run_command(label, command, report_dir, hidden=(), env=None):
     elapsed = round(time.monotonic() - started, 2)
     if returncode:
         print(f"FAILED {label} (exit {returncode}); log: {display_path(log_path)}")
-        print("\n".join(combined.splitlines()[-18:]))
+        print("\n".join(combined.splitlines()[-160:] if label == "python-framework" else combined.splitlines()[-18:]))
     else:
         print(f"PASSED {label} ({elapsed}s)")
     return {"name": label, "status": "FAILED" if returncode else "PASSED",

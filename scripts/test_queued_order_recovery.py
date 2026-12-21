@@ -167,6 +167,16 @@ def history_backend_observations(manifest, camunda):
     return result
 
 
+def camunda_after_restart(manifest, values):
+    """Refresh the dynamic published port after restarting the owned server.
+
+    Docker Compose can allocate a different ephemeral host port after a
+    SIGKILL/start; a CamundaApi constructed before the outage becomes stale.
+    """
+    require_owned(manifest)
+    return CamundaApi(test_runner.published_port(manifest, "clinic-server", 8080), values)
+
+
 def observe_history_count(camunda, order_id, report):
     """Retry only transient post-restart HTTP/transport failures in wait_until."""
     try:
@@ -256,6 +266,7 @@ def exercise():
         broker_ready(manifest)
         owned(manifest, "start", "clinic-server")
         service_ready(manifest, values, timeout=180)
+        camunda = camunda_after_restart(manifest, values)
         phase = "await_queued_order_completion"
         wait_until(
             lambda: database.lab_orders(case.treatment_id),

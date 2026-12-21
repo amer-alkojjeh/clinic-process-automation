@@ -11,6 +11,8 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
+import re
 import secrets
 import sys
 import time
@@ -30,16 +32,42 @@ class CrashWindowError(ValueError):
     pass
 
 
+def authorized_ci_event(env, event):
+    """Permit only the trusted CI branch or this repository's review PR."""
+    repo = "amer-alkojjeh/clinic-process-automation"
+    base = "fix/verified-defects-2026-12-07"
+    review = "ci/verify-reproducible-review-20261221"
+    if (env.get("GITHUB_ACTIONS") != "true"
+            or env.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"
+            or env.get("GITHUB_REPOSITORY") != repo):
+        return False
+    if (env.get("GITHUB_REF") == "refs/heads/" + base
+            and env.get("GITHUB_EVENT_NAME") in (None, "push", "workflow_dispatch")):
+        return True
+    if (env.get("CLINIC_REQUIRE_PREBUILT") != "1"
+            or env.get("GITHUB_EVENT_NAME") != "pull_request"
+            or env.get("GITHUB_BASE_REF") != base
+            or env.get("GITHUB_HEAD_REF") != review):
+        return False
+    match = re.fullmatch(r"refs/pull/([1-9][0-9]*)/merge",
+                         env.get("GITHUB_REF", ""))
+    if not match or not isinstance(event, dict):
+        return False
+    try:
+        pr = event["pull_request"]
+        return (type(pr["number"]) is int
+                and pr["number"] == int(match.group(1))
+                and pr["head"]["ref"] == review
+                and pr["base"]["ref"] == base
+                and pr["head"]["repo"]["full_name"] == repo
+                and pr["base"]["repo"]["full_name"] == repo)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def require_reset_authorized(manifest):
     """Fail closed before ANY offset modification, then verify resource owner."""
-    if (os.environ.get("GITHUB_ACTIONS") != "true"
-            or os.environ.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"):
-        raise CrashWindowError("Explicit CI-only offset-reset authorization required")
-    if (os.environ.get("GITHUB_REPOSITORY") !=
-            "amer-alkojjeh/clinic-process-automation"):
-        raise CrashWindowError("Offset reset restricted to authorized CI repository")
-    if os.environ.get("GITHUB_REF") != "refs/heads/fix/verified-defects-2026-12-07":
-        raise CrashWindowError("Offset reset restricted to test development branch")
+    require_reset_authorized_for_allocation()
     require_owned(manifest)
     if manifest.get("project") != test_env.PREFIX + manifest.get("run_id", ""):
         raise CrashWindowError("Offset reset requires a generated test-only project")
@@ -234,12 +262,24 @@ def exercise():
 
 
 def require_reset_authorized_for_allocation():
+    # Keep the existing, independently reviewed legacy P-026 opt-in gate.
     if (os.environ.get("GITHUB_ACTIONS") != "true"
-            or os.environ.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"
-            or os.environ.get("GITHUB_REPOSITORY") !=
-            "amer-alkojjeh/clinic-process-automation"
-            or os.environ.get("GITHUB_REF") !=
-            "refs/heads/fix/verified-defects-2026-12-07"):
+            or os.environ.get("CLINIC_ALLOW_OFFSET_RESET_IN_CI") != "1"):
+        raise CrashWindowError("CI-only offset rewind opt-in required before allocation")
+    # The original approved direct-branch context remains permitted.
+    # PR execution additionally requires a trusted event payload and prebuilt images.
+    if os.environ.get("GITHUB_REF") == "refs/heads/fix/verified-defects-2026-12-07":
+        if not authorized_ci_event(os.environ, {}):
+            raise CrashWindowError("Unauthorized direct branch context")
+        return
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    try:
+        if not path:
+            raise ValueError("Missing CI event payload")
+        event = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError) as exc:
+        raise CrashWindowError("Invalid CI event context before allocation") from exc
+    if not authorized_ci_event(os.environ, event):
         raise CrashWindowError("CI-only offset rewind opt-in required before allocation")
 
 

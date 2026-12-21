@@ -1,13 +1,14 @@
 name: Verify clinic modules
 
 on:
+  # PR checks run once for each change; main pushes are checked after merge.
   push:
     branches:
       - main
-      - fix/verified-defects-2026-12-07
   pull_request:
     branches:
       - main
+      - fix/verified-defects-2026-12-07
   workflow_dispatch:
 
 # Superseded commits should not keep building the full Docker stack.
@@ -18,9 +19,31 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  # Reject bad contracts and invalid Compose overlays before any Maven download.
+  verify-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all mocked framework and parity contracts
+        run: python3 scripts/test_runner.py unit --suite framework
+      - name: Parse normal, test and prebuilt Compose configurations
+        env:
+          CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+          CLINIC_TEST_OWNER: "0123456789abcdef0123456789abcdef"
+          CLINIC_TEST_RUN_ID: "a1b2c3d4e5f6"
+          CLINIC_TEST_ENV_FILE: .env.example
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          docker compose -f docker-compose.yml -f tests/infra/compose.prebuilt.yml config --quiet
+          docker compose -f docker-compose.yml -f tests/infra/compose.prebuilt.yml -f tests/infra/compose.ci-runtime.yml config --quiet
+          docker compose -f docker-compose.yml -f tests/infra/compose.test.yml -f tests/infra/compose.prebuilt.yml config --quiet
+
   server-tests:
+    needs: verify-contracts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +59,16 @@ jobs:
         run: bash -n scripts/verify-kafka-crash-window.sh
       - name: Test Python operational utilities using local runner
         run: python3 scripts/test_runner.py unit --suite python
+      - name: Export verified server executable
+        run: test -s clinic-server/target/clinic-process-automation-0.0.1-SNAPSHOT.jar
+      - name: Upload verified server JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinic-server-jar
+          path: clinic-server/target/clinic-process-automation-0.0.1-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Preserve server and Python verification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,6 +79,7 @@ jobs:
           retention-days: 7
 
   client-tests:
+    needs: server-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +91,16 @@ jobs:
           cache-dependency-path: clinic-client/pom.xml
       - name: Test clinic-client using local test runner
         run: python3 scripts/test_runner.py unit --suite client
+      - name: Export verified client executable
+        run: test -s clinic-client/target/clinic-client-0.0.1-SNAPSHOT.jar
+      - name: Upload verified client JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinic-client-jar
+          path: clinic-client/target/clinic-client-0.0.1-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Preserve client verification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,11 +110,76 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  compose-runtime:
+  # Compile each module once in server-tests/client-tests. Create the runtime
+  # image set exactly once and transport that immutable set to every test job.
+  build-runtime-images:
+    needs: [server-tests, client-tests]
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download tested server JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-server-jar
+          path: clinic-server/target
+      - name: Download tested client JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-client-jar
+          path: clinic-client/target
+      - name: Build runtime-only images from the tested JARs
+        run: |
+          set -euo pipefail
+          test -s clinic-server/target/clinic-process-automation-0.0.1-SNAPSHOT.jar
+          test -s clinic-client/target/clinic-client-0.0.1-SNAPSHOT.jar
+          docker build --file clinic-server/Dockerfile.ci \
+            --label "org.clinic.build.commit=$GITHUB_SHA" \
+            --tag "clinic-ci-server:$GITHUB_SHA" clinic-server
+          docker build --file clinic-client/Dockerfile.ci \
+            --label "org.clinic.build.commit=$GITHUB_SHA" \
+            --tag "clinic-ci-client:$GITHUB_SHA" clinic-client
+      - name: Package immutable runtime image set and checksum
+        run: |
+          set -euo pipefail
+          mkdir -p tests/ci-images
+          docker save "clinic-ci-server:$GITHUB_SHA" "clinic-ci-client:$GITHUB_SHA" |
+            gzip -n > tests/ci-images/images.tar.gz
+          (cd tests/ci-images && sha256sum images.tar.gz > images.tar.gz.sha256)
+      - name: Upload immutable CI runtime images
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  compose-runtime:
+    needs: build-runtime-images
+    runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
+      COMPOSE_FILE: docker-compose.yml:tests/infra/compose.prebuilt.yml:tests/infra/compose.ci-runtime.yml
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+
+      - name: Validate and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+
 
       - name: Prepare development environment
         run: cp .env.example .env
@@ -88,6 +197,9 @@ jobs:
           published = [(service, port) for service, data in config["services"].items()
                        for port in data.get("ports", [])]
           assert published, "Expected local development ports"
+          assert any(service == "clinic-server" and int(port.get("target", -1)) == 8080
+                     and str(port.get("published")) == "8080" and port.get("host_ip") == "127.0.0.1"
+                     for service, port in published), "Camunda REST must be reachable only on CI loopback:8080"
           for service, port in published:
               address = port.get("host_ip")
               assert address == "127.0.0.1", (
@@ -96,15 +208,6 @@ jobs:
               )
           print(f"Verified {len(published)} loopback-only published ports.")
           PY
-
-      # Build each Maven image separately and serialize Compose operations.
-      # This avoids concurrent cold-cache downloads from Maven Central and limits
-      # parallel pulls/build operations in the CI runner.
-      - name: Build clinic-server image
-        run: docker compose --parallel 1 build clinic-server
-
-      - name: Build clinic-client image
-        run: docker compose --parallel 1 build clinic-client
 
       - name: Start the application stack without rebuilding
         run: docker compose --parallel 1 up --no-build --detach
@@ -340,10 +443,30 @@ jobs:
   # The same entrypoint is available locally; keep the old functional recovery
   # workflow separate until scenario and data ownership are independently verified.
   sandbox-isolation:
+    needs: build-runtime-images
     runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+
+      - name: Validate and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+
 
       - name: Verify local test runner and sandbox guards
         run: python3 scripts/test_runner.py unit --suite framework
@@ -369,10 +492,30 @@ jobs:
   # Independently executable Stage 3+4 system scenarios. Legacy Bash recovery
   # remains in compose-runtime until assertion-level equivalence is proven.
   system-functional:
+    needs: build-runtime-images
     runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+
+      - name: Validate and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -409,11 +552,30 @@ jobs:
   # API suite before starting another clean Docker/Maven image build to limit
   # concurrent cold-cache Maven Central downloads (HTTP 429 on prior CI).
   browser-acceptance:
-    needs: system-functional
+    needs: [system-functional, build-runtime-images]
     runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+
+      - name: Validate and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -453,11 +615,30 @@ jobs:
   # Compose stack. Start after browser acceptance to avoid simultaneous Maven
   # cold-cache builds and preserve the original CI workflow's stability.
   repeatability:
-    needs: browser-acceptance
+    needs: [browser-acceptance, build-runtime-images]
     runs-on: ubuntu-latest
+    env:
+      CLINIC_CI_IMAGE_TAG: ${{ github.sha }}
+      CLINIC_REQUIRE_PREBUILT: "1"
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Download immutable runtime image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: clinic-ci-images
+          path: tests/ci-images
+
+      - name: Validate and load runtime images
+        run: |
+          set -euo pipefail
+          (cd tests/ci-images && sha256sum --check images.tar.gz.sha256)
+          docker load --input tests/ci-images/images.tar.gz
+          for image in clinic-ci-server clinic-ci-client; do
+            label=$(docker image inspect --format '{{ index .Config.Labels "org.clinic.build.commit" }}' "$image:$GITHUB_SHA")
+            test "$label" = "$GITHUB_SHA"
+          done
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -481,3 +662,51 @@ jobs:
           path: tests/reports/
           if-no-files-found: warn
           retention-days: 7
+
+  # Recovery stages are explicit same-run dependencies: no cross-run polling,
+  # no second Maven build, and the same verified images for every scenario.
+  qa07-flyway:
+    needs: [repeatability, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
+    uses: ./.github/workflows/qa07-flyway-rehearsal.yml
+    permissions:
+      contents: read
+      actions: read
+
+  qa07-live-kafka:
+    needs: [qa07-flyway, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
+    uses: ./.github/workflows/qa07-live-kafka.yml
+    permissions:
+      contents: read
+      actions: read
+
+  qa07-broker-restart:
+    needs: [qa07-live-kafka, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
+    uses: ./.github/workflows/qa07-kafka-broker-restart.yml
+    permissions:
+      contents: read
+      actions: read
+
+  qa07-queued-order:
+    needs: [qa07-broker-restart, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
+    uses: ./.github/workflows/qa07-queued-order-recovery.yml
+    permissions:
+      contents: read
+      actions: read
+
+  qa07-crash-window:
+    needs: [qa07-queued-order, build-runtime-images]
+    # Sequential resource usage; an earlier independent scenario failure does not suppress this check.
+    if: ${{ always() && !cancelled() && needs.build-runtime-images.result == 'success' }}
+    uses: ./.github/workflows/qa07-kafka-crash-window.yml
+    permissions:
+      contents: read
+      actions: read
+

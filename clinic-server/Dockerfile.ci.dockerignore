@@ -1,0 +1,4 @@
+# CI build context contains only the executable produced by server-tests.
+**
+!target/
+!target/clinic-process-automation-0.0.1-SNAPSHOT.jar

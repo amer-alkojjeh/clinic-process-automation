@@ -1,0 +1,4 @@
+# CI build context contains only the executable produced by client-tests.
+**
+!target/
+!target/clinic-client-0.0.1-SNAPSHOT.jar
